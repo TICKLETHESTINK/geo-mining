@@ -449,6 +449,7 @@
       cursor: pointer;
     }
     .build-tool.active { border-color: var(--lime); background: rgba(199,238,116,.12); color: var(--lime); }
+    .build-tool[data-build="delete"].active { border-color: #ff756d; background: rgba(255,117,109,.12); color: #ff9a93; }
     .build-tool:disabled { opacity: .45; cursor: default; }
     .build-selection { min-height: 29px; padding-top: 9px; color: var(--muted); font: 9px "DM Mono", monospace; line-height: 1.5; }
     .build-upgrade { width: 100%; margin-top: 8px; }
@@ -550,8 +551,12 @@
       <div class="build-tools">
         <button class="build-tool" data-build="straight">Straight belt <span id="straight-stock">0</span></button>
         <button class="build-tool" data-build="curve">Curved belt <span id="curve-stock">0</span></button>
+        <button class="build-tool" data-build="splitter">3-way splitter <span id="splitter-stock">0</span></button>
+        <button class="build-tool" data-build="merger">4-way merger <span id="merger-stock">0</span></button>
         <button class="build-tool" data-build="miner">Auto miner <span id="miner-stock">0</span></button>
+        <button class="build-tool" data-build="polisher">Polishing machine <span id="polisher-stock">0</span></button>
         <button class="build-tool" data-build="select">Select / upgrade</button>
+        <button class="build-tool" data-build="delete">Delete placed</button>
         <button id="rotate-build" class="build-tool">Rotate · R</button>
       </div>
       <div id="build-selection" class="build-selection">Buy parts at the shop, then choose what to build.</div>
@@ -568,7 +573,7 @@
     <footer class="bottom-row">
       <div class="hint">
         <span class="keycap">WASD</span>
-        <span>        <strong>WASD</strong> move · <strong>E</strong> mine / use · <strong>V</strong> build · <strong>R</strong> rotate.</span>
+        <span><strong>WASD</strong> move · <strong>E</strong> mine / use · <strong>V</strong> build · <strong>R</strong> rotate.</span>
       </div>
       <div class="status"><span>●</span>&nbsp; Only you down here</div>
     </footer>
@@ -614,7 +619,9 @@
       };
       const inventory = Object.fromEntries(resources.map(type => [type, 0]));
       const extractorInput = Object.fromEntries(resources.map(type => [type, 0]));
+      const extractorInputBonus = Object.fromEntries(resources.map(type => [type, 0]));
       const extractorOutput = Object.fromEntries(resources.map(type => [type, 0]));
+      const extractorBonus = Object.fromEntries(resources.map(type => [type, 0]));
       const extractorTiers = [
         { name: "Basic", cost: 0, speed: 3.2 },
         { name: "Average", cost: 300, speed: 2 },
@@ -639,7 +646,14 @@
         { name: "Advanced", cost: 420, interval: 2.8 },
         { name: "Pro", cost: 900, interval: 1.8 }
       ];
-      const buildPrices = { straight: 20, curve: 25, miner: 100 };
+      const polisherTiers = [
+        { name: "Basic", cost: 0, multiplier: 1.25 },
+        { name: "Average", cost: 160, multiplier: 1.6 },
+        { name: "Advanced", cost: 420, multiplier: 2 },
+        { name: "Pro", cost: 900, multiplier: 2.5 }
+      ];
+      const buildPrices = { straight: 20, curve: 25, splitter: 60, merger: 75, miner: 100, polisher: 180 };
+      const orePackets = [];
       const extractor = { x: 1220, y: 510, radius: 36 };
       const shop = { x: 1040, y: 510, radius: 33 };
       const upgrades = {
@@ -647,7 +661,9 @@
         pickaxe: 0,
         belts: [],
         miners: [],
-        stock: { straight: 0, curve: 0, miner: 0 }
+        junctions: [],
+        polishers: [],
+        stock: { straight: 0, curve: 0, splitter: 0, merger: 0, miner: 0, polisher: 0 }
       };
       const world = { width: 2200, height: 1500 };
       const player = { x: 1080, y: 750, radius: 16, speed: 205, facing: 0 };
@@ -914,19 +930,40 @@
         for (const belt of upgrades.belts) {
           drawBelt(belt, belt === selectedMachine);
         }
+        for (const junction of upgrades.junctions) {
+          drawJunction(junction, junction === selectedMachine);
+        }
+        for (const polisher of upgrades.polishers) {
+          drawPolisher(polisher, polisher === selectedMachine, time);
+        }
         for (const miner of upgrades.miners) {
           drawMiner(miner, miner === selectedMachine, time);
         }
+        for (const packet of orePackets) drawOrePacket(packet);
         if (buildSelection && buildSelection !== "select") {
           const ghost = snappedPointer();
           const valid = canPlace(buildSelection, ghost.x, ghost.y);
           ctx.save();
           ctx.globalAlpha = .58;
           ctx.translate(ghost.x, ghost.y);
-          ctx.rotate(buildRotation * Math.PI / 2);
-          if (buildSelection === "miner") {
+          if (buildSelection === "delete") {
+            ctx.strokeStyle = "#ff756d";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-12, -12); ctx.lineTo(12, 12);
+            ctx.moveTo(12, -12); ctx.lineTo(-12, 12);
+            ctx.stroke();
+          } else if (buildSelection === "miner") {
+            ctx.rotate(buildRotation * Math.PI / 2);
             drawMinerBody(0, 0, valid ? "#a9cc68" : "#cf665f", false, 0);
+          } else if (buildSelection === "polisher") {
+            ctx.rotate(buildRotation * Math.PI / 2);
+            drawPolisherBody(valid ? "#c7ee74" : "#cf665f", 0, false, time);
+          } else if (buildSelection === "splitter" || buildSelection === "merger") {
+            ctx.rotate(buildRotation * Math.PI / 2);
+            drawJunctionBody(buildSelection, valid ? "#92ba65" : "#cf665f", 0);
           } else {
+            ctx.rotate(buildRotation * Math.PI / 2);
             drawBeltShape(buildSelection === "curve", valid ? "#92ba65" : "#cf665f", 1);
           }
           ctx.restore();
@@ -942,10 +979,6 @@
       }
 
       function drawBeltShape(curved, color, tier = 0) {
-        ctx.fillStyle = "rgba(0,0,0,.28)";
-        ctx.beginPath();
-        ctx.ellipse(0, 5, 29, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
         ctx.lineWidth = 11;
         ctx.lineCap = "round";
         ctx.strokeStyle = "#303a34";
@@ -982,6 +1015,99 @@
           }
           ctx.stroke();
         }
+      }
+
+      function drawJunction(junction, selected) {
+        ctx.save();
+        ctx.translate(junction.x, junction.y);
+        ctx.rotate(junction.rotation * Math.PI / 2);
+        drawJunctionBody(junction.kind, selected ? "#c7ee74" : "#71816c", junction.tier);
+        ctx.restore();
+      }
+
+      function drawJunctionBody(kind, color, tier) {
+        const ports = kind === "splitter" ? ["north", "east", "west"] : ["north", "east", "south", "west"];
+        const vectors = { north: [0, -24], east: [24, 0], south: [0, 24], west: [-24, 0] };
+        ctx.lineCap = "round";
+        ctx.lineWidth = 11;
+        ctx.strokeStyle = "#303a34";
+        for (const port of ports) {
+          const [x, y] = vectors[port];
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x, y); ctx.stroke();
+        }
+        ctx.fillStyle = "#303a34";
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 6 + tier;
+        ctx.strokeStyle = color;
+        for (const port of ports) {
+          const [x, y] = vectors[port];
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x, y); ctx.stroke();
+        }
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function drawPolisher(polisher, selected, time) {
+        ctx.save();
+        ctx.translate(polisher.x, polisher.y);
+        ctx.rotate(polisher.rotation * Math.PI / 2);
+        drawPolisherBody(selected ? "#c7ee74" : "#b9a261", polisher.tier, true, time);
+        ctx.restore();
+      }
+
+      function drawPolisherBody(color, tier, detailed, time) {
+        ctx.fillStyle = "#363c35";
+        roundRect(ctx, -22, -21, 44, 42, 9); ctx.fill();
+        ctx.fillStyle = color;
+        roundRect(ctx, -18, -17, 36, 34, 7); ctx.fill();
+        ctx.fillStyle = "#252c27";
+        roundRect(ctx, -10, -9, 20, 18, 5); ctx.fill();
+        ctx.fillStyle = "#fff0ad";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4 + Math.sin(time * .01) * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        if (detailed) {
+          ctx.fillStyle = "#f1f0e8";
+          ctx.font = "8px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`${Math.round(polisherTiers[tier].multiplier * 100)}%`, 0, 30);
+        }
+      }
+
+      function drawOrePacket(packet) {
+        const point = pointAlongRoute(packet.route, packet.distance);
+        if (!point) return;
+        const colors = { stone: "#d0c5a1", coal: "#30332f", iron: "#db8d56", gold: "#f1c653", diamond: "#8cf1e2" };
+        ctx.save();
+        ctx.fillStyle = "rgba(0,0,0,.22)";
+        ctx.beginPath(); ctx.ellipse(point.x + 1, point.y + 5, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = colors[packet.type];
+        ctx.strokeStyle = "#f4efd9";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y - 6);
+        ctx.lineTo(point.x + 6, point.y);
+        ctx.lineTo(point.x, point.y + 6);
+        ctx.lineTo(point.x - 6, point.y);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+
+      function pointAlongRoute(points, distance) {
+        if (!points || points.length < 2) return null;
+        let remaining = distance;
+        for (let index = 1; index < points.length; index++) {
+          const start = points[index - 1];
+          const end = points[index];
+          const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
+          if (remaining <= segmentLength) {
+            const progress = segmentLength ? remaining / segmentLength : 0;
+            return { x: start.x + (end.x - start.x) * progress, y: start.y + (end.y - start.y) * progress };
+          }
+          remaining -= segmentLength;
+        }
+        return points[points.length - 1];
       }
 
       function drawMiner(miner, selected, time) {
@@ -1035,8 +1161,8 @@
 
       function snappedPointer() {
         return {
-          x: Math.max(48, Math.min(world.width - 48, Math.round(pointerWorld.x / 48) * 48)),
-          y: Math.max(48, Math.min(world.height - 48, Math.round(pointerWorld.y / 48) * 48))
+          x: Math.max(48, Math.min(world.width - 48, Math.round(pointerWorld.x / 24) * 24)),
+          y: Math.max(48, Math.min(world.height - 48, Math.round(pointerWorld.y / 24) * 24))
         };
       }
 
@@ -1047,8 +1173,57 @@
           y: belt.y + x * Math.sin(angle) + y * Math.cos(angle)
         });
         return belt.kind === "curve"
-          ? [rotate([-24, 0]), rotate([0, -24])]
-          : [rotate([-24, 0]), rotate([24, 0])];
+          ? [
+            { ...rotate([-24, 0]), direction: normalizeDirection(3 + belt.rotation) },
+            { ...rotate([0, -24]), direction: normalizeDirection(belt.rotation) }
+          ]
+          : [
+            { ...rotate([-24, 0]), direction: normalizeDirection(3 + belt.rotation) },
+            { ...rotate([24, 0]), direction: normalizeDirection(1 + belt.rotation) }
+          ];
+      }
+
+      function normalizeDirection(direction) {
+        return ((direction % 4) + 4) % 4;
+      }
+
+      function junctionPorts(junction) {
+        const directions = junction.kind === "splitter" ? [0, 1, 3] : [0, 1, 2, 3];
+        return directions.map(direction => {
+          const rotated = normalizeDirection(direction + junction.rotation);
+          const offset = rotated === 0 ? [0, -24] : rotated === 1 ? [24, 0] :
+            rotated === 2 ? [0, 24] : [-24, 0];
+          return { x: junction.x + offset[0], y: junction.y + offset[1], direction: rotated };
+        });
+      }
+
+      function machinePorts(machine) {
+        const direction = normalizeDirection(1 + machine.rotation);
+        const offset = direction === 0 ? [0, -24] : direction === 1 ? [24, 0] :
+          direction === 2 ? [0, 24] : [-24, 0];
+        return [{
+          x: machine.x + offset[0],
+          y: machine.y + offset[1],
+          direction,
+          role: "out"
+        }];
+      }
+
+      function componentPorts(component) {
+        if (component.kind === "splitter" || component.kind === "merger") return junctionPorts(component);
+        if (component.kind === "polisher") {
+          const angle = component.rotation * Math.PI / 2;
+          const rotate = ([x, y]) => ({
+            x: component.x + x * Math.cos(angle) - y * Math.sin(angle),
+            y: component.y + x * Math.sin(angle) + y * Math.cos(angle)
+          });
+          return [rotate([-24, 0]), rotate([24, 0])];
+        }
+        return beltEndpoints(component);
+      }
+
+      function portNear(first, second) {
+        return Math.hypot(first.x - second.x, first.y - second.y) <= 25;
       }
 
       function canPlace(kind, x, y) {
@@ -1059,8 +1234,8 @@
           return hasRock && !occupied && Math.hypot(shop.x - x, shop.y - y) > 74 &&
             Math.hypot(extractor.x - x, extractor.y - y) > 74;
         }
-        const occupied = upgrades.belts.some(belt => Math.hypot(belt.x - x, belt.y - y) < 24) ||
-          upgrades.miners.some(miner => Math.hypot(miner.x - x, miner.y - y) < 30);
+        const occupied = [...upgrades.belts, ...upgrades.junctions, ...upgrades.polishers, ...upgrades.miners]
+          .some(machine => Math.hypot(machine.x - x, machine.y - y) < 24);
         return !occupied && Math.hypot(shop.x - x, shop.y - y) > 48 &&
           Math.hypot(extractor.x - x, extractor.y - y) > 32;
       }
@@ -1068,24 +1243,40 @@
       function refreshBuildMenu() {
         document.getElementById("straight-stock").textContent = upgrades.stock.straight;
         document.getElementById("curve-stock").textContent = upgrades.stock.curve;
+        document.getElementById("splitter-stock").textContent = upgrades.stock.splitter;
+        document.getElementById("merger-stock").textContent = upgrades.stock.merger;
         document.getElementById("miner-stock").textContent = upgrades.stock.miner;
+        document.getElementById("polisher-stock").textContent = upgrades.stock.polisher;
         buildMenu.querySelectorAll("[data-build]").forEach(button => {
           button.classList.toggle("active", button.dataset.build === buildSelection);
         });
         if (selectedMachine) {
-          const kind = selectedMachine.kind === "miner" ? "Auto miner" : `${selectedMachine.kind} conveyor`;
-          const tier = selectedMachine.kind === "miner" ? minerTiers[selectedMachine.tier] : conveyorTiers[selectedMachine.tier];
-          const next = selectedMachine.kind === "miner" ? minerTiers[selectedMachine.tier + 1] : conveyorTiers[selectedMachine.tier + 1];
+          const kind = selectedMachine.kind === "miner" ? "Auto miner" :
+            selectedMachine.kind === "polisher" ? "Polishing machine" :
+              selectedMachine.kind === "splitter" ? "3-connector splitter" :
+                selectedMachine.kind === "merger" ? "4-connector merger" : `${selectedMachine.kind} conveyor`;
+          const tiers = selectedMachine.kind === "miner" ? minerTiers :
+            selectedMachine.kind === "polisher" ? polisherTiers : conveyorTiers;
+          const next = tiers[selectedMachine.tier + 1];
+          const tier = tiers[selectedMachine.tier];
           buildSelectionText.textContent = `${kind} · ${tier.name} · ${next ? `upgrade $${next.cost}` : "MAX TIER"}`;
           upgradeButton.hidden = !next;
           upgradeButton.disabled = !next || cashAmount < next.cost;
           upgradeButton.textContent = next ? `Upgrade to ${next.name} · $${next.cost}` : "Max tier reached";
         } else if (buildSelection) {
-          const stockKey = buildSelection === "miner" ? "miner" : buildSelection;
+          if (buildSelection === "select") {
+            buildSelectionText.textContent = "Click a placed machine or track to select and upgrade it.";
+            upgradeButton.hidden = true;
+            return;
+          }
+          const stockKey = buildSelection;
           const stock = upgrades.stock[stockKey];
-          buildSelectionText.textContent = stock > 0
-            ? `${buildSelection === "miner" ? "Auto miner" : `${buildSelection} conveyor`} ready · ${buildRotation * 90}° · move cursor and click to place · R rotates`
-            : `No ${buildSelection} parts. Buy more at the shop.`;
+          const isDelete = buildSelection === "delete";
+          buildSelectionText.textContent = isDelete
+            ? "Delete tool · click a placed machine or track to return it to storage."
+            : stock > 0
+              ? `${buildSelection === "miner" ? "Auto miner" : buildSelection === "polisher" ? "Polishing machine" : `${buildSelection} conveyor`} ready · ${buildRotation * 90}° · move cursor and click to place · R rotates`
+              : `No ${buildSelection} parts. Buy more at the shop.`;
           upgradeButton.hidden = true;
         } else {
           buildSelectionText.textContent = "Buy parts at the shop, then choose what to build.";
@@ -1102,6 +1293,14 @@
         refreshBuildMenu();
       }
 
+      function machineLabel(kind) {
+        if (kind === "miner") return "Auto miner";
+        if (kind === "polisher") return "Polishing machine";
+        if (kind === "splitter") return "3-connector splitter";
+        if (kind === "merger") return "4-connector merger";
+        return `${kind} conveyor`;
+      }
+
       function rotateBuild() {
         if (!buildOpen || !buildSelection || buildSelection === "select") return;
         buildRotation = (buildRotation + 1) % 4;
@@ -1109,10 +1308,10 @@
       }
 
       function placeBuild() {
-        if (!buildSelection || buildSelection === "select") return;
+        if (!buildSelection || buildSelection === "select" || buildSelection === "delete") return;
         const position = snappedPointer();
-        const kind = buildSelection === "miner" ? "miner" : buildSelection;
-        const stockKey = kind === "miner" ? "miner" : kind;
+        const kind = buildSelection;
+        const stockKey = kind;
         if (upgrades.stock[stockKey] < 1) {
           showToast(`Buy a ${kind} at the shop first`);
           return;
@@ -1129,18 +1328,22 @@
             nodeIndex, tier: 0, ore: Object.fromEntries(resources.map(type => [type, 0])),
             oreCount: 0, progress: 0, transferProgress: 0, connected: false, seed: upgrades.miners.length * 17 + 9
           });
+        } else if (kind === "polisher") {
+          upgrades.polishers.push({ kind, x: position.x, y: position.y, rotation: buildRotation, tier: 0 });
+        } else if (kind === "splitter" || kind === "merger") {
+          upgrades.junctions.push({ kind, x: position.x, y: position.y, rotation: buildRotation, tier: 0 });
         } else {
           upgrades.belts.push({
             kind, x: position.x, y: position.y, rotation: buildRotation, tier: 0
           });
         }
         upgrades.stock[stockKey] -= 1;
-        showToast(`${kind === "miner" ? "Auto miner" : `${kind} conveyor`} placed`);
+        showToast(`${machineLabel(kind)} placed`);
         refreshBuildMenu();
       }
 
       function selectMachineAt(x, y) {
-        const machines = [...upgrades.miners, ...upgrades.belts];
+        const machines = [...upgrades.miners, ...upgrades.belts, ...upgrades.junctions, ...upgrades.polishers];
         selectedMachine = machines.find(machine => Math.hypot(machine.x - x, machine.y - y) < 35) || null;
         if (selectedMachine) {
           buildSelection = "select";
@@ -1151,14 +1354,40 @@
         }
       }
 
+      function deleteMachineAt(x, y) {
+        const collections = [upgrades.belts, upgrades.junctions, upgrades.polishers, upgrades.miners];
+        for (const items of collections) {
+          const index = items.findIndex(machine => Math.hypot(machine.x - x, machine.y - y) < 35);
+          if (index < 0) continue;
+          const [machine] = items.splice(index, 1);
+          if (machine.kind === "splitter" || machine.kind === "merger") {
+            upgrades.stock[machine.kind] += 1;
+          } else {
+            upgrades.stock[machine.kind] += 1;
+          }
+          if (machine.kind === "miner") {
+            for (const type of resources) inventory[type] += machine.ore[type];
+            renderBackpack();
+          }
+          if (selectedMachine === machine) selectedMachine = null;
+          showToast(`${machineLabel(machine.kind)} removed · returned to build inventory`);
+          refreshBuildMenu();
+          return;
+        }
+        showToast("No placed machine there to delete");
+      }
+
       function upgradeSelectedMachine() {
         if (!selectedMachine) return;
-        const tiers = selectedMachine.kind === "miner" ? minerTiers : conveyorTiers;
+        const tiers = selectedMachine.kind === "miner" ? minerTiers :
+          selectedMachine.kind === "polisher" ? polisherTiers : conveyorTiers;
         const next = tiers[selectedMachine.tier + 1];
         if (!next || cashAmount < next.cost) return;
         updateCash(-next.cost);
         selectedMachine.tier += 1;
-        showToast(`${selectedMachine.kind === "miner" ? "Auto miner" : "Conveyor"} upgraded to ${next.name}`);
+        const label = selectedMachine.kind === "miner" ? "Auto miner" :
+          selectedMachine.kind === "polisher" ? "Polisher" : "Conveyor";
+        showToast(`${label} upgraded to ${next.name}`);
         refreshBuildMenu();
       }
 
@@ -1506,6 +1735,10 @@
             return;
           }
           extractorInput[ore] -= 1;
+          const inputCount = extractorInput[ore] + 1;
+          const bonus = Math.min(extractorInputBonus[ore], extractorInputBonus[ore] / inputCount);
+          extractorInputBonus[ore] -= bonus;
+          extractorBonus[ore] += bonus;
           extractorOutput[ore] += 1;
           processingProgress -= tier.speed;
         }
@@ -1546,7 +1779,7 @@
         const inputSummary = resources.filter(type => extractorInput[type] > 0)
           .map(type => `${resourceInfo[type].label} ${extractorInput[type]}`).join(" · ") || "Empty";
         const outputSummary = resources.filter(type => extractorOutput[type] > 0)
-          .map(type => `${resourceInfo[type].label} ${extractorOutput[type]}`).join(" · ") || "Nothing refined yet";
+          .map(type => `${resourceInfo[type].label} ${extractorOutput[type]}${extractorBonus[type] ? " +" + extractorBonus[type].toFixed(0) + " polished" : ""}`).join(" · ") || "Nothing refined yet";
         const nextExtractor = extractorTiers[extractorTier + 1];
         const nextPickaxe = pickaxes[pickaxeTier + 1];
         const section = (title, content) => `<section class="shop-section"><div class="shop-section-title">${title}</div>${content}</section>`;
@@ -1569,9 +1802,17 @@
           section("Curved conveyor tracks",
             card("Curved conveyor", `${upgrades.stock.curve} in storage · choose in build menu`,
               "buy-curve", buildPrices.curve, cashAmount < buildPrices.curve, `$${buildPrices.curve}`)),
+          section("Flow control · join and split ore lines",
+            card("3-connector splitter", `${upgrades.stock.splitter} in storage · joins three tracks`,
+              "buy-splitter", buildPrices.splitter, cashAmount < buildPrices.splitter, `$${buildPrices.splitter}`) +
+            card("4-connector merger", `${upgrades.stock.merger} in storage · joins four tracks`,
+              "buy-merger", buildPrices.merger, cashAmount < buildPrices.merger, `$${buildPrices.merger}`)),
           section("Machines · automate mining",
             card("Auto miner", `${upgrades.stock.miner} in storage · place beside a rock`,
-              "buy-miner", buildPrices.miner, cashAmount < buildPrices.miner, `$${buildPrices.miner}`))
+              "buy-miner", buildPrices.miner, cashAmount < buildPrices.miner, `$${buildPrices.miner}`) +
+            card("Polishing machine", `${upgrades.stock.polisher} in storage · increases refined ore value`,
+              "buy-polisher", buildPrices.polisher, cashAmount < buildPrices.polisher, `$${buildPrices.polisher}`) +
+            `<div class="shop-card"><div><div class="shop-card-title">Polish bonus</div><div class="shop-card-detail">Basic +25% · Average +60% · Advanced +100% · Pro +150%</div></div></div>`)
         ].join("");
         document.getElementById("sell-ores").disabled = !resources.some(type => extractorOutput[type] > 0);
         renderOffer();
@@ -1636,12 +1877,16 @@
           updateCash(-next.cost);
           upgrades.pickaxe += 1;
           showToast(`${next.name} equipped`);
-        } else if (action === "buy-straight" || action === "buy-curve" || action === "buy-miner") {
+        } else if (action.startsWith("buy-")) {
           const purchase = {
             "buy-straight": { stock: "straight", price: buildPrices.straight, label: "Straight conveyor" },
             "buy-curve": { stock: "curve", price: buildPrices.curve, label: "Curved conveyor" },
-            "buy-miner": { stock: "miner", price: buildPrices.miner, label: "Auto miner" }
+            "buy-splitter": { stock: "splitter", price: buildPrices.splitter, label: "3-connector splitter" },
+            "buy-merger": { stock: "merger", price: buildPrices.merger, label: "4-connector merger" },
+            "buy-miner": { stock: "miner", price: buildPrices.miner, label: "Auto miner" },
+            "buy-polisher": { stock: "polisher", price: buildPrices.polisher, label: "Polishing machine" }
           }[action];
+          if (!purchase) return;
           if (cashAmount < purchase.price) return;
           updateCash(-purchase.price);
           upgrades.stock[purchase.stock] += 1;
@@ -1655,7 +1900,9 @@
         const sold = resources.reduce((sum, type) => {
           const count = extractorOutput[type];
           extractorOutput[type] = 0;
-          return sum + count * resourceInfo[type].value;
+          const bonus = extractorBonus[type];
+          extractorBonus[type] = 0;
+          return sum + Math.round(count * resourceInfo[type].value + bonus);
         }, 0);
         if (sold < 1) {
           showToast("No refined ore to sell yet");
@@ -1681,27 +1928,29 @@
         showToast(`${total} ore loaded into the extractor`);
       }
 
-      function beltsTouch(first, second) {
-        const firstEnds = beltEndpoints(first);
-        const secondEnds = beltEndpoints(second);
-        return firstEnds.some(a => secondEnds.some(b => Math.hypot(a.x - b.x, a.y - b.y) < 9));
-      }
-
-      function connectedBeltPath(machine) {
-        const starters = upgrades.belts.filter(belt =>
-          beltEndpoints(belt).some(point => Math.hypot(point.x - machine.x, point.y - machine.y) < 48));
-        const queue = starters.map(belt => [belt]);
+      function connectedBeltPath(miner) {
+        const components = [...upgrades.belts, ...upgrades.junctions, ...upgrades.polishers];
+        const source = machinePorts(miner)[0];
+        const sink = { x: extractor.x - 44, y: extractor.y + 18 };
+        const starters = components.filter(component => componentPorts(component).some(port => portNear(source, port)));
+        const queue = starters.map(component => [component]);
         const visited = new Set();
         while (queue.length) {
           const path = queue.shift();
           const last = path[path.length - 1];
           if (visited.has(last)) continue;
           visited.add(last);
-          if (beltEndpoints(last).some(point => Math.hypot(point.x - extractor.x, point.y - extractor.y) < 55)) {
-            return path;
+          if (componentPorts(last).some(port => portNear(port, sink))) {
+            const points = [source, ...path.map(component => ({ x: component.x, y: component.y })), sink];
+            return {
+              components: path,
+              points,
+              length: points.slice(1).reduce((total, point, index) =>
+                total + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0)
+            };
           }
-          for (const next of upgrades.belts) {
-            if (!visited.has(next) && !path.includes(next) && beltsTouch(last, next)) {
+          for (const next of components) {
+            if (!path.includes(next) && componentPorts(last).some(a => componentPorts(next).some(b => portNear(a, b)))) {
               queue.push([...path, next]);
             }
           }
@@ -1712,7 +1961,6 @@
       function updateAutoMiners(dt, time) {
         for (const miner of upgrades.miners) {
           const node = nodes[miner.nodeIndex];
-          miner.connected = Boolean(connectedBeltPath(miner));
           if (!node || performance.now() < node.depletedUntil) continue;
           miner.progress += dt;
           if (miner.progress < minerTiers[miner.tier].interval) continue;
@@ -1742,23 +1990,42 @@
 
       function updateConveyors(dt) {
         let delivered = 0;
+        for (let index = orePackets.length - 1; index >= 0; index--) {
+          const packet = orePackets[index];
+          packet.distance += dt * packet.speed;
+          if (packet.distance < packet.length) continue;
+          extractorInput[packet.type] += 1;
+          extractorInputBonus[packet.type] += packet.bonus;
+          orePackets.splice(index, 1);
+          delivered++;
+        }
         for (const miner of upgrades.miners) {
           const path = connectedBeltPath(miner);
           miner.connected = Boolean(path);
           if (!path || !miner.oreCount) continue;
-          const rate = Math.min(...path.map(belt => conveyorTiers[belt.tier].rate));
-          miner.transferProgress += dt * rate;
-          while (miner.transferProgress >= 1) {
-            const type = resources.find(item => miner.ore[item] > 0);
-            if (!type) break;
-            miner.ore[type] -= 1;
-            miner.oreCount -= 1;
-            extractorInput[type] += 1;
-            miner.transferProgress -= 1;
-            delivered++;
-          }
+          const type = resources.find(item => miner.ore[item] > 0);
+          if (!type) continue;
+          const beltRate = Math.min(...path.components
+            .filter(component => component.kind === "straight" || component.kind === "curve")
+            .map(belt => conveyorTiers[belt.tier].rate), 1);
+          const multiplier = path.components
+            .filter(component => component.kind === "polisher")
+            .reduce((value, polisher) => value * polisherTiers[polisher.tier].multiplier, 1);
+          miner.transferProgress += dt * beltRate;
+          if (miner.transferProgress < 1) continue;
+          miner.ore[type] -= 1;
+          miner.oreCount -= 1;
+          miner.transferProgress -= 1;
+          orePackets.push({
+            type,
+            route: path.points,
+            distance: 0,
+            length: path.length,
+            speed: 70 + beltRate * 28,
+            bonus: resourceInfo[type].value * (multiplier - 1)
+          });
         }
-        if (delivered) showToast(`${delivered} ore sent to the extractor`);
+        if (delivered) showToast(`${delivered} ore arrived at the refiner`);
       }
 
       function toggleBuildMenu() {
@@ -1877,6 +2144,7 @@
         pointerDown = false;
         const position = snappedPointer();
         if (buildSelection === "select") selectMachineAt(position.x, position.y);
+        else if (buildSelection === "delete") deleteMachineAt(position.x, position.y);
         else placeBuild();
       });
       canvas.addEventListener("pointercancel", () => { pointerDown = false; });
