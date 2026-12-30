@@ -95,7 +95,6 @@
       color: #28321d;
       font-size: 20px;
       font-weight: 700;
-      transform: rotate(-5deg);
     }
 
     .brand-name {
@@ -148,7 +147,7 @@
     }
 
     .inventory {
-      width: 174px;
+      width: 190px;
       padding: 14px;
       border-radius: 15px;
     }
@@ -191,7 +190,7 @@
     .item-count { font: 500 14px "DM Mono", monospace; color: var(--ink); }
 
     .depth {
-      width: 174px;
+      width: 190px;
       padding: 12px 14px;
       border-radius: 14px;
     }
@@ -323,6 +322,72 @@
     .mine-meter.visible { display: block; }
     .mine-meter-fill { width: 0; height: 100%; border-radius: inherit; background: var(--lime); }
 
+    .shop-dialog {
+      position: absolute;
+      z-index: 8;
+      inset: 50% auto auto 50%;
+      display: none;
+      width: min(480px, calc(100vw - 28px));
+      max-height: min(78vh, 700px);
+      overflow-y: auto;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: rgba(19, 24, 20, .97);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+      transform: translate(-50%, -50%);
+    }
+
+    .shop-dialog.visible { display: block; }
+    .shop-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .shop-heading h2 { margin: 3px 0 0; font-size: 22px; }
+    .shop-close {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255,255,255,.05);
+      color: var(--ink);
+      font-size: 19px;
+      cursor: pointer;
+    }
+    .shop-section { margin-top: 18px; }
+    .shop-section-title {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font: 10px "DM Mono", monospace;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .shop-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 7px;
+      padding: 11px 12px;
+      border: 1px solid rgba(228, 234, 217, .09);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .035);
+    }
+    .shop-card-title { font-size: 12px; font-weight: 600; }
+    .shop-card-detail { margin-top: 3px; color: var(--muted); font: 10px "DM Mono", monospace; }
+    .shop-button {
+      flex: 0 0 auto;
+      min-width: 84px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--lime);
+      color: #26311d;
+      font: 600 11px "DM Mono", monospace;
+      cursor: pointer;
+    }
+    .shop-button:disabled { background: rgba(255,255,255,.09); color: var(--muted); cursor: default; }
+    .shop-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+    .shop-note { color: var(--muted); font: 9px "DM Mono", monospace; line-height: 1.5; }
+    .shop-dialog .shop-close:focus-visible, .shop-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
     @media (max-width: 640px) {
       .topbar { top: 12px; left: 12px; right: 12px; }
       .brand { gap: 8px; padding: 8px 10px; }
@@ -332,7 +397,7 @@
       .wallet { min-width: 102px; padding: 8px 10px; }
       .cash { font-size: 19px; }
       .left-rail { top: auto; right: 12px; bottom: 79px; left: auto; transform: none; }
-      .inventory { width: 142px; padding: 10px 11px; }
+      .inventory { width: 150px; padding: 10px 11px; }
       .panel-title { margin-bottom: 6px; }
       .item { gap: 7px; padding: 6px 0; }
       .item-icon { width: 25px; height: 25px; flex-basis: 25px; }
@@ -345,6 +410,10 @@
       .keycap { width: 28px; height: 28px; flex-basis: 28px; }
       .status { display: none; }
       .toast { top: 72px; }
+      .shop-dialog { padding: 15px; }
+      .shop-heading h2 { font-size: 19px; }
+      .shop-card { padding: 9px; }
+      .shop-button { min-width: 74px; padding: 8px; }
     }
   </style>
 </head>
@@ -367,25 +436,32 @@
       </div>
     </header>
 
-    <aside class="left-rail" aria-label="Inventory and location">
+    <aside class="left-rail" aria-label="Backpack and location">
       <section class="inventory">
         <div class="panel-title">Backpack <span class="bag-icon" aria-hidden="true">▤</span></div>
-        <div class="item">
-          <div class="item-icon" aria-hidden="true">⬟</div>
-          <div class="item-copy"><div class="item-name">Stone</div><div class="item-value">Common find</div></div>
-          <div class="item-count" id="stone-count">0</div>
-        </div>
-        <div class="item">
-          <div class="item-icon" aria-hidden="true">◆</div>
-          <div class="item-copy"><div class="item-name">Coal</div><div class="item-value">Common find</div></div>
-          <div class="item-count" id="coal-count">0</div>
-        </div>
+        <div id="backpack-items"></div>
+      </section>
+      <section class="depth">
+        <div class="eyebrow">Ore extractor</div>
+        <div class="depth-line"><span id="extractor-status">Basic · idle</span><span class="depth-dot" aria-hidden="true"></span></div>
       </section>
       <section class="depth">
         <div class="eyebrow">Current location</div>
         <div class="depth-line"><span>Starter cave</span><span class="depth-dot" aria-hidden="true"></span></div>
       </section>
     </aside>
+
+    <section id="shop-dialog" class="shop-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="shop-heading">
+        <div><div class="eyebrow">Deep Hollow supply stand</div><h2 id="shop-title">Shop &amp; workshop</h2></div>
+        <button id="shop-close" class="shop-close" aria-label="Close shop">×</button>
+      </div>
+      <div id="shop-content"></div>
+      <div class="shop-footer">
+        <span class="shop-note">Ore is processed automatically at the extractor.<br>Press B to place a purchased conveyor.</span>
+        <button id="sell-ores" class="shop-button">Sell refined</button>
+      </div>
+    </section>
 
     <div id="action-prompt" class="action-prompt" aria-live="polite">
       <div class="prompt-title" id="prompt-title">Coal seam</div>
@@ -397,7 +473,7 @@
     <footer class="bottom-row">
       <div class="hint">
         <span class="keycap">WASD</span>
-        <span><strong>Move around</strong> the cave. Find a rock and hold <strong>E</strong> to mine.</span>
+        <span><strong>WASD</strong> move · <strong>E</strong> mine / use · <strong>B</strong> place a belt.</span>
       </div>
       <div class="status"><span>●</span>&nbsp; Only you down here</div>
     </footer>
@@ -414,13 +490,50 @@
       const mineMeter = document.getElementById("mine-meter");
       const mineMeterFill = document.getElementById("mine-meter-fill");
       const toast = document.getElementById("toast");
+      const shopDialog = document.getElementById("shop-dialog");
+      const shopContent = document.getElementById("shop-content");
+      const backpackItems = document.getElementById("backpack-items");
+      const resources = ["stone", "coal", "iron", "gold", "diamond"];
+      const resourceInfo = {
+        stone: { icon: "⬟", value: 1, label: "Stone" },
+        coal: { icon: "◆", value: 5, label: "Coal" },
+        iron: { icon: "⬢", value: 15, label: "Iron" },
+        gold: { icon: "✦", value: 40, label: "Gold" },
+        diamond: { icon: "◇", value: 100, label: "Diamond" }
+      };
       const assets = {
         background: loadImage("background.png"),
         stone: loadImage("stone.png"),
         coal: loadImage("coal.png"),
+        iron: loadImage("iron.png"),
+        gold: loadImage("gold.png"),
+        diamond: loadImage("diamond.png"),
         player: loadImage("player.png")
       };
-      const inventory = { stone: 0, coal: 0 };
+      const inventory = Object.fromEntries(resources.map(type => [type, 0]));
+      const extractorInput = Object.fromEntries(resources.map(type => [type, 0]));
+      const extractorOutput = Object.fromEntries(resources.map(type => [type, 0]));
+      const extractorTiers = [
+        { name: "Basic", cost: 0, speed: 3.2 },
+        { name: "Average", cost: 300, speed: 2 },
+        { name: "Advanced", cost: 1000, speed: 1.1 },
+        { name: "Pro", cost: 2500, speed: .55 }
+      ];
+      const pickaxes = [
+        { name: "Starter pickaxe", cost: 0, speed: 1 },
+        { name: "Copper pickaxe", cost: 150, speed: .78 },
+        { name: "Steel pickaxe", cost: 450, speed: .58 },
+        { name: "Crystal pickaxe", cost: 1000, speed: .4 }
+      ];
+      const conveyorTiers = [
+        { name: "Basic", cost: 80, rate: 1 },
+        { name: "Average", cost: 240, rate: 2 },
+        { name: "Advanced", cost: 700, rate: 4 },
+        { name: "Pro", cost: 1800, rate: 8 }
+      ];
+      const extractor = { x: 1220, y: 510, radius: 36 };
+      const shop = { x: 1040, y: 510, radius: 33 };
+      const upgrades = { extractor: 0, pickaxe: 0, conveyor: -1, beltStock: 0, belts: [] };
       const world = { width: 2200, height: 1500 };
       const player = { x: 1080, y: 750, radius: 16, speed: 205, facing: 0 };
       const camera = { x: 0, y: 0 };
@@ -432,6 +545,10 @@
       let mineProgress = 0;
       let toastTimer = 0;
       let previousTime = 0;
+      let processingProgress = 0;
+      let conveyorProgress = 0;
+      let shopRefreshProgress = 0;
+      let shopOpen = false;
       let width = 0;
       let height = 0;
       let pixelRatio = 1;
@@ -448,23 +565,41 @@
       }
 
       function imageReady(image) {
-        return image.complete && image.naturalWidth > 0;
+        return Boolean(image && image.complete && image.naturalWidth > 0);
       }
 
       const nodes = [
         { x: 835, y: 510, type: "stone" }, { x: 1015, y: 430, type: "coal" },
-        { x: 1260, y: 495, type: "stone" }, { x: 1450, y: 570, type: "coal" },
+        { x: 1330, y: 495, type: "stone" }, { x: 1450, y: 570, type: "coal" },
         { x: 690, y: 740, type: "coal" }, { x: 910, y: 850, type: "stone" },
-        { x: 1280, y: 810, type: "coal" }, { x: 1515, y: 900, type: "stone" },
+        { x: 1390, y: 850, type: "coal" }, { x: 1515, y: 900, type: "stone" },
         { x: 540, y: 1030, type: "stone" }, { x: 800, y: 1150, type: "coal" },
         { x: 1090, y: 1080, type: "stone" }, { x: 1385, y: 1190, type: "coal" },
         { x: 1740, y: 470, type: "stone" }, { x: 1820, y: 720, type: "coal" },
-        { x: 1800, y: 1040, type: "stone" }, { x: 1110, y: 590, type: "coal" },
+        { x: 1800, y: 1040, type: "stone" }, { x: 1470, y: 660, type: "coal" },
         { x: 610, y: 560, type: "stone" }, { x: 1570, y: 680, type: "coal" },
-        { x: 960, y: 1260, type: "stone" }, { x: 1650, y: 1230, type: "coal" }
+        { x: 960, y: 1260, type: "stone" }, { x: 1650, y: 1230, type: "coal" },
+        { x: 700, y: 450, type: "mixed", contents: ["stone", "coal", "iron", "stone", "coal"], radius: 43 },
+        { x: 1600, y: 1030, type: "mixed", contents: ["stone", "iron", "coal", "gold", "stone", "coal"], radius: 48 },
+        { x: 1210, y: 1000, type: "mixed", contents: ["coal", "stone", "iron", "diamond", "stone"], radius: 46 },
+        { x: 1830, y: 1190, type: "mixed", contents: ["stone", "coal", "iron", "gold", "diamond", "stone"], radius: 50 }
       ].map((node, index) => ({
-        ...node, radius: 25 + (index % 3) * 3, hits: 0, depletedUntil: 0, seed: index * 13 + 5
+        ...node,
+        radius: node.radius || 25 + (index % 3) * 3,
+        contents: node.contents || Array(3).fill(node.type),
+        contentsIndex: 0,
+        depletedUntil: 0,
+        seed: index * 13 + 5
       }));
+
+      function renderBackpack() {
+        backpackItems.innerHTML = resources.map(type => `
+          <div class="item">
+            <div class="item-icon" aria-hidden="true">${resourceInfo[type].icon}</div>
+            <div class="item-copy"><div class="item-name">${resourceInfo[type].label}</div><div class="item-value">$${resourceInfo[type].value} refined</div></div>
+            <div class="item-count" id="${type}-count">${inventory[type]}</div>
+          </div>`).join("");
+      }
 
       function resize() {
         const rect = game.getBoundingClientRect();
@@ -546,6 +681,8 @@
 
         drawCaveEdge();
         drawTorches(time);
+        drawConveyors(time);
+        drawStations(time);
         nodes.forEach(drawNode);
         drawPlayer(time);
 
@@ -601,6 +738,87 @@
         }
       }
 
+      function drawStations(time) {
+        ctx.save();
+        ctx.translate(shop.x, shop.y);
+        ctx.fillStyle = "rgba(0,0,0,.32)";
+        ctx.beginPath();
+        ctx.ellipse(0, 32, 62, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#594a34";
+        ctx.fillRect(-4, 10, 8, 24);
+        ctx.fillStyle = "#8f6b3d";
+        ctx.beginPath();
+        ctx.moveTo(-57, 9); ctx.lineTo(0, -30); ctx.lineTo(57, 9); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#a98650";
+        roundRect(ctx, -48, 8, 96, 25, 4);
+        ctx.fill();
+        ctx.fillStyle = "#e5c17a";
+        roundRect(ctx, -33, -5, 66, 13, 4);
+        ctx.fill();
+        ctx.fillStyle = "#352e22";
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("SHOP", 0, 4);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(extractor.x, extractor.y);
+        ctx.fillStyle = "rgba(0,0,0,.34)";
+        ctx.beginPath();
+        ctx.ellipse(0, 36, 50, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#626d65";
+        roundRect(ctx, -35, -28, 70, 62, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#9ba89a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#303a34";
+        roundRect(ctx, -23, -15, 46, 25, 7);
+        ctx.fill();
+        ctx.fillStyle = "#c7ee74";
+        ctx.beginPath();
+        ctx.arc(0, -3, 7 + Math.sin(time * .008) * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#d7d9c8";
+        ctx.fillRect(-20, 19, 40, 8);
+        ctx.restore();
+      }
+
+      function drawConveyors(time) {
+        for (const belt of upgrades.belts) {
+          ctx.save();
+          ctx.translate(belt.x, belt.y);
+          ctx.rotate(belt.angle);
+          ctx.fillStyle = "rgba(0,0,0,.28)";
+          roundRect(ctx, -25, -11, 50, 25, 5);
+          ctx.fill();
+          ctx.fillStyle = belt.placed ? "#546058" : "#6f776b";
+          roundRect(ctx, -25, -15, 50, 24, 5);
+          ctx.fill();
+          ctx.strokeStyle = "#a0a991";
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-22, -13, 44, 20);
+          ctx.clip();
+          ctx.strokeStyle = "#c7ee74";
+          ctx.lineWidth = 2;
+          const offset = (time * .035) % 12;
+          for (let x = -28 + offset; x < 30; x += 12) {
+            ctx.beginPath();
+            ctx.moveTo(x, -12);
+            ctx.lineTo(x + 8, 5);
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.restore();
+        }
+      }
+
       function drawNode(node, index) {
         const depleted = performance.now() < node.depletedUntil;
         const wobble = Math.sin(performance.now() * .0018 + node.seed) * .035;
@@ -614,16 +832,17 @@
         ctx.ellipse(2, node.radius * .72, node.radius * 1.15, node.radius * .55, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const nodeImage = assets[node.type];
+        const nodeImage = node.type === "mixed" ? null : assets[node.type];
         if (imageReady(nodeImage)) {
           ctx.drawImage(nodeImage, -node.radius, -node.radius * .8, node.radius * 2, node.radius * 1.6);
           ctx.restore();
           return;
         }
 
-        const stone = node.type === "stone";
-        ctx.fillStyle = stone ? "#77786a" : "#484b45";
-        ctx.strokeStyle = stone ? "#94927c" : "#68675b";
+        const stone = node.type === "stone" || node.type === "mixed";
+        const colors = { iron: "#79736a", gold: "#887450", diamond: "#4b7b7b" };
+        ctx.fillStyle = node.type === "coal" ? "#484b45" : colors[node.type] || (node.type === "mixed" ? "#69695d" : "#77786a");
+        ctx.strokeStyle = node.type === "coal" ? "#68675b" : "#a09d88";
         ctx.lineWidth = 2;
         ctx.beginPath();
         const points = 9;
@@ -643,10 +862,21 @@
         ctx.ellipse(-node.radius * .18, -node.radius * .27, node.radius * .34, node.radius * .2, -.25, 0, Math.PI * 2);
         ctx.fill();
 
-        if (!stone) {
+        if (node.type === "mixed") {
+          const flecks = [[-.42, -.08], [.2, -.32], [.43, .14], [-.15, .35], [.05, .22], [-.05, -.42]];
+          const oreColors = { stone: "#d0c5a1", coal: "#292e2b", iron: "#db8d56", gold: "#f1c653", diamond: "#8cf1e2" };
+          node.contents.forEach((ore, oreIndex) => {
+            const [x, y] = flecks[oreIndex % flecks.length];
+            ctx.fillStyle = oreColors[ore];
+            ctx.beginPath();
+            ctx.arc(x * node.radius, y * node.radius, 3.1, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (node.type !== "stone") {
           const flecks = [[-.42, -.08], [.2, -.32], [.43, .14], [-.15, .35]];
+          const oreColors = { coal: "#c7954a", iron: "#db8d56", gold: "#f1c653", diamond: "#8cf1e2" };
           for (const [x, y] of flecks) {
-            ctx.fillStyle = "#c7954a";
+            ctx.fillStyle = oreColors[node.type] || "#c7954a";
             ctx.beginPath();
             ctx.arc(x * node.radius, y * node.radius, 2.5, 0, Math.PI * 2);
             ctx.fill();
@@ -661,7 +891,7 @@
           ctx.stroke();
         }
 
-        if (node.hits > 0 && !depleted) {
+        if (node.contentsIndex > 0 && !depleted) {
           ctx.strokeStyle = "rgba(24, 26, 21, .8)";
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -691,31 +921,50 @@
 
         if (imageReady(assets.player)) {
           ctx.drawImage(assets.player, -23, -23, 46, 46);
-          ctx.restore();
-          return;
+        } else {
+          roundRect(ctx, -17, -17, 34, 34, 10);
+          ctx.fillStyle = "#c7ee74";
+          ctx.fill();
+          ctx.strokeStyle = "#ecffbb";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#26311d";
+          ctx.beginPath();
+          ctx.arc(-5, -3, 1.8, 0, Math.PI * 2);
+          ctx.arc(5, -3, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#26311d";
+          ctx.lineWidth = 1.7;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(0, 1, 6, .18, Math.PI - .18);
+          ctx.stroke();
         }
 
+        if (miningNode) drawPickaxe(time);
+
+        ctx.restore();
+      }
+
+      function drawPickaxe(time) {
+        const swing = Math.sin(Math.min(1, mineProgress / (mineDuration * pickaxes[upgrades.pickaxe].speed * .72)) * Math.PI);
         ctx.save();
-        ctx.rotate(player.facing);
-        roundRect(ctx, -17, -17, 34, 34, 10);
-        ctx.fillStyle = "#c7ee74";
-        ctx.fill();
-        ctx.strokeStyle = "#ecffbb";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = "#26311d";
-        ctx.beginPath();
-        ctx.arc(-5, -3, 1.8, 0, Math.PI * 2);
-        ctx.arc(5, -3, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#26311d";
-        ctx.lineWidth = 1.7;
+        ctx.translate(13, 8);
+        ctx.rotate(-.68 - swing * .95);
+        ctx.strokeStyle = "#835a36";
+        ctx.lineWidth = 4;
         ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(0, 1, 6, .18, Math.PI - .18);
+        ctx.moveTo(0, -2);
+        ctx.lineTo(0, 20);
         ctx.stroke();
-        ctx.restore();
-
+        ctx.strokeStyle = "#bac4b3";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-7, -1);
+        ctx.lineTo(7, -1);
+        ctx.lineTo(5, 3);
+        ctx.stroke();
         ctx.restore();
       }
 
@@ -725,6 +974,7 @@
       }
 
       function update(dt, time) {
+        if (!shopOpen) {
         const dx = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
         const dy = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
         const length = Math.hypot(dx, dy) || 1;
@@ -735,6 +985,7 @@
           tryMove(player.x + moveX, player.y);
           tryMove(player.x, player.y + moveY);
         }
+        }
 
         camera.x = Math.max(0, Math.min(world.width - width, player.x - width / 2));
         camera.y = Math.max(0, Math.min(world.height - height, player.y - height / 2));
@@ -742,6 +993,17 @@
         nearbyNode = findNearbyNode();
         updatePrompt();
         updateMining(dt, time);
+        updateExtractor(dt);
+        updateConveyors(dt);
+        document.getElementById("extractor-status").textContent =
+          `${extractorTiers[upgrades.extractor].name} · ${Object.values(extractorInput).some(count => count > 0) ? "processing" : "idle"}`;
+        if (shopOpen) {
+          shopRefreshProgress += dt;
+          if (shopRefreshProgress >= .5) {
+            shopRefreshProgress = 0;
+            renderShop();
+          }
+        }
         if (toastTimer > 0) {
           toastTimer -= dt;
           if (toastTimer <= 0) toast.classList.remove("visible");
@@ -751,10 +1013,17 @@
       function tryMove(x, y) {
         const padding = player.radius + 16;
         if (x < padding || x > world.width - padding || y < padding || y > world.height - padding) return;
+        const shopDistance = Math.hypot(x - shop.x, y - shop.y);
+        const extractorDistance = Math.hypot(x - extractor.x, y - extractor.y);
+        if (shopDistance < shop.radius + player.radius &&
+          shopDistance < Math.hypot(player.x - shop.x, player.y - shop.y)) return;
+        if (extractorDistance < extractor.radius + player.radius &&
+          extractorDistance < Math.hypot(player.x - extractor.x, player.y - extractor.y)) return;
         for (const node of nodes) {
           if (performance.now() < node.depletedUntil) continue;
           const distance = Math.hypot(x - node.x, y - node.y);
-          if (distance < player.radius + node.radius * .7) return;
+          const currentDistance = Math.hypot(player.x - node.x, player.y - node.y);
+          if (distance < player.radius + node.radius * .7 && distance < currentDistance) return;
         }
         player.x = x;
         player.y = y;
@@ -781,26 +1050,48 @@
       }
 
       function updatePrompt() {
+        const shopDistance = Math.hypot(player.x - shop.x, player.y - shop.y);
+        const extractorDistance = Math.hypot(player.x - extractor.x, player.y - extractor.y);
+        const station = shopDistance < 78 && shopDistance <= extractorDistance
+          ? { kind: "shop", x: shop.x, y: shop.y, title: "Supply shop", action: "E · OPEN SHOP" }
+          : extractorDistance < 78
+            ? { kind: "extractor", x: extractor.x, y: extractor.y, title: `${extractorTiers[upgrades.extractor].name} ore extractor`, action: "E · LOAD ORE" }
+            : null;
+        if (station) {
+          promptTitle.textContent = station.title;
+          prompt.querySelector(".prompt-sub").textContent = station.action;
+          positionOverlay(prompt, station.x, station.y, -54);
+          prompt.classList.add("visible");
+          mineMeter.classList.remove("visible");
+          if (miningNode) cancelMining();
+          return;
+        }
         if (!nearbyNode) {
           prompt.classList.remove("visible");
           mineMeter.classList.remove("visible");
           if (miningNode) cancelMining();
           return;
         }
-        promptTitle.textContent = nearbyNode.type === "coal" ? "Coal seam" : "Stone deposit";
+        const oreName = nearbyNode.type === "mixed" ? "Mixed ore rock" : `${resourceInfo[nearbyNode.type].label} deposit`;
+        promptTitle.textContent = nearbyNode.type === "mixed"
+          ? `${oreName} · ${nearbyNode.contents.length - nearbyNode.contentsIndex} left`
+          : oreName;
+        prompt.querySelector(".prompt-sub").innerHTML = "<kbd>E</kbd> · HOLD TO MINE";
         positionOverlay(prompt, nearbyNode.x, nearbyNode.y, -nearbyNode.radius - 19);
         prompt.classList.add("visible");
         if (miningNode === nearbyNode) {
           positionOverlay(mineMeter, nearbyNode.x, nearbyNode.y, -nearbyNode.radius - 7);
           mineMeter.classList.add("visible");
-          mineMeterFill.style.width = `${Math.min(100, mineProgress / mineDuration * 100)}%`;
+          mineMeterFill.style.width = `${Math.min(100, mineProgress / (mineDuration * pickaxes[upgrades.pickaxe].speed) * 100)}%`;
         } else {
           mineMeter.classList.remove("visible");
         }
       }
 
       function updateMining(dt, time) {
-        if (!keys.has("e") || !nearbyNode) {
+        if (!keys.has("e") || shopOpen || !nearbyNode ||
+          Math.hypot(player.x - shop.x, player.y - shop.y) < shop.radius + 8 ||
+          Math.hypot(player.x - extractor.x, player.y - extractor.y) < extractor.radius + 8) {
           if (miningNode) cancelMining();
           return;
         }
@@ -810,17 +1101,18 @@
           return;
         }
         mineProgress += dt;
-        if (mineProgress >= mineDuration) {
+        const duration = mineDuration * pickaxes[upgrades.pickaxe].speed;
+        if (mineProgress >= duration) {
           const mined = miningNode;
-          const type = mined.type;
+          const type = mined.contents[mined.contentsIndex];
           inventory[type] += 1;
-          document.getElementById(`${type}-count`).textContent = inventory[type];
-          mined.hits += 1;
-          if (mined.hits >= 3) {
-            mined.hits = 0;
+          renderBackpack();
+          mined.contentsIndex += 1;
+          if (mined.contentsIndex >= mined.contents.length) {
+            mined.contentsIndex = 0;
             mined.depletedUntil = time + 16000;
           }
-          showToast(`+1 ${type} added to your backpack`);
+          showToast(`+1 ${resourceInfo[type].label} added to your backpack`);
           miningNode = null;
           mineProgress = 0;
         }
@@ -831,6 +1123,212 @@
         mineProgress = 0;
         mineMeter.classList.remove("visible");
         mineMeterFill.style.width = "0%";
+      }
+
+      function updateExtractor(dt) {
+        const tier = extractorTiers[upgrades.extractor];
+        processingProgress += dt;
+        while (processingProgress >= tier.speed) {
+          const ore = resources.find(type => extractorInput[type] > 0);
+          if (!ore) {
+            processingProgress = Math.min(processingProgress, tier.speed);
+            return;
+          }
+          extractorInput[ore] -= 1;
+          extractorOutput[ore] += 1;
+          processingProgress -= tier.speed;
+        }
+      }
+
+      function openShop() {
+        shopOpen = true;
+        keys.clear();
+        cancelMining();
+        shopDialog.classList.add("visible");
+        renderShop();
+        document.getElementById("shop-close").focus();
+      }
+
+      function closeShop() {
+        shopOpen = false;
+        shopDialog.classList.remove("visible");
+      }
+
+      function card(title, detail, action, cost, disabled = false, buttonText = null) {
+        return `<div class="shop-card">
+          <div><div class="shop-card-title">${title}</div><div class="shop-card-detail">${detail}</div></div>
+          <button class="shop-button" data-action="${action}" ${disabled ? "disabled" : ""}>${buttonText || `$${cost}`}</button>
+        </div>`;
+      }
+
+      function renderShop() {
+        const extractorTier = upgrades.extractor;
+        const pickaxeTier = upgrades.pickaxe;
+        const beltTier = upgrades.conveyor;
+        const inputSummary = resources.filter(type => extractorInput[type] > 0)
+          .map(type => `${resourceInfo[type].label} ${extractorInput[type]}`).join(" · ") || "Empty";
+        const outputSummary = resources.filter(type => extractorOutput[type] > 0)
+          .map(type => `${resourceInfo[type].label} ${extractorOutput[type]}`).join(" · ") || "Nothing refined yet";
+        const nextExtractor = extractorTiers[extractorTier + 1];
+        const nextPickaxe = pickaxes[pickaxeTier + 1];
+        const nextBelt = conveyorTiers[beltTier + 1];
+        const section = (title, content) => `<section class="shop-section"><div class="shop-section-title">${title}</div>${content}</section>`;
+
+        shopContent.innerHTML = [
+          section("Extractor · input to refined stock",
+            `<div class="shop-card"><div><div class="shop-card-title">${extractorTiers[extractorTier].name} ore extractor</div><div class="shop-card-detail">Input: ${inputSummary}<br>Ready to sell: ${outputSummary}</div></div><span class="depth-dot"></span></div>` +
+            card(nextExtractor ? `Upgrade to ${nextExtractor.name}` : "Extractor fully upgraded",
+              nextExtractor ? `Processes ore every ${nextExtractor.speed}s` : "Top processing speed unlocked",
+              "extractor", nextExtractor?.cost || 0, !nextExtractor || cashAmount < nextExtractor.cost,
+              nextExtractor ? `$${nextExtractor.cost}` : "MAX")),
+          section("Pickaxes · mine faster",
+            card(nextPickaxe ? `Buy ${nextPickaxe.name}` : "All pickaxes owned",
+              nextPickaxe ? "Faster swings, more ore per minute" : `${pickaxes[pickaxeTier].name} equipped`,
+              "pickaxe", nextPickaxe?.cost || 0, !nextPickaxe || cashAmount < nextPickaxe.cost,
+              nextPickaxe ? `$${nextPickaxe.cost}` : "MAX")),
+          section("Conveyors · automate ore delivery",
+            card(beltTier < 0 ? "Unlock basic conveyor" : `Upgrade to ${nextBelt?.name || "Pro"} belts`,
+              beltTier < 0 ? "Place your first belt with B · $80" : `${conveyorTiers[beltTier].name} belts move ${conveyorTiers[beltTier].rate} ore/s`,
+              "conveyor", beltTier < 0 ? conveyorTiers[0].cost : nextBelt?.cost || 0,
+              beltTier < 0 ? cashAmount < conveyorTiers[0].cost : !nextBelt || cashAmount < nextBelt.cost,
+              beltTier < 0 ? `$${conveyorTiers[0].cost}` : nextBelt ? `$${nextBelt.cost}` : "MAX"),
+            beltTier >= 0
+              ? card("Buy 2 conveyor sections", `${upgrades.beltStock} ready to place · press B to extend the auto-feed line`,
+                "segment", 45, cashAmount < 45, "$45")
+              : `<div class="shop-card"><div><div class="shop-card-title">Belt sections</div><div class="shop-card-detail">Unlock conveyors to start building</div></div><button class="shop-button" disabled>LOCKED</button></div>`)
+        ].join("");
+        document.getElementById("sell-ores").disabled = !resources.some(type => extractorOutput[type] > 0);
+      }
+
+      let cashAmount = 250;
+
+      function updateCash(amount) {
+        cashAmount += amount;
+        document.getElementById("cash").textContent = cashAmount;
+      }
+
+      function buy(action) {
+        if (action === "extractor") {
+          const next = extractorTiers[upgrades.extractor + 1];
+          if (!next || cashAmount < next.cost) return;
+          updateCash(-next.cost);
+          upgrades.extractor += 1;
+          showToast(`${next.name} extractor installed`);
+        } else if (action === "pickaxe") {
+          const next = pickaxes[upgrades.pickaxe + 1];
+          if (!next || cashAmount < next.cost) return;
+          updateCash(-next.cost);
+          upgrades.pickaxe += 1;
+          showToast(`${next.name} equipped`);
+        } else if (action === "conveyor") {
+          if (upgrades.conveyor < 0) {
+            if (cashAmount < conveyorTiers[0].cost) return;
+            updateCash(-conveyorTiers[0].cost);
+            upgrades.conveyor = 0;
+            upgrades.beltStock += 1;
+            showToast("Basic conveyor unlocked · press B to place it");
+          } else {
+            const next = conveyorTiers[upgrades.conveyor + 1];
+            if (!next || cashAmount < next.cost) return;
+            updateCash(-next.cost);
+            upgrades.conveyor += 1;
+            upgrades.beltStock += 2;
+            showToast(`${next.name} conveyor sections ready`);
+          }
+        } else if (action === "segment" && upgrades.conveyor >= 0 && cashAmount >= 45) {
+          updateCash(-45);
+          upgrades.beltStock += 2;
+          showToast("2 conveyor sections added");
+        }
+        renderShop();
+      }
+
+      function sellRefined() {
+        const sold = resources.reduce((sum, type) => {
+          const count = extractorOutput[type];
+          extractorOutput[type] = 0;
+          return sum + count * resourceInfo[type].value;
+        }, 0);
+        if (sold < 1) {
+          showToast("No refined ore to sell yet");
+          return;
+        }
+        updateCash(sold);
+        showToast(`Ore sold for $${sold}`);
+        renderShop();
+      }
+
+      function depositBackpack() {
+        const total = resources.reduce((sum, type) => {
+          const count = inventory[type];
+          extractorInput[type] += count;
+          inventory[type] = 0;
+          return sum + count;
+        }, 0);
+        if (total < 1) {
+          showToast("Your backpack is empty");
+          return;
+        }
+        renderBackpack();
+        showToast(`${total} ore loaded into the extractor`);
+      }
+
+      function beltConnected(start) {
+        const visited = new Set();
+        const queue = [start];
+        while (queue.length) {
+          const belt = queue.shift();
+          if (visited.has(belt)) continue;
+          visited.add(belt);
+          if (Math.hypot(belt.x - extractor.x, belt.y - extractor.y) < 72) return true;
+          for (const neighbor of upgrades.belts) {
+            if (!visited.has(neighbor) && Math.hypot(neighbor.x - belt.x, neighbor.y - belt.y) < 56) {
+              queue.push(neighbor);
+            }
+          }
+        }
+        return false;
+      }
+
+      function placeBelt() {
+        if (shopOpen) return;
+        if (upgrades.beltStock < 1) {
+          showToast("Buy a conveyor section at the shop first");
+          return;
+        }
+        const x = Math.round(player.x / 48) * 48;
+        const y = Math.round(player.y / 48) * 48;
+        if (upgrades.belts.some(belt => Math.hypot(belt.x - x, belt.y - y) < 16)) {
+          showToast("There's already a conveyor here");
+          return;
+        }
+        upgrades.belts.push({ x, y, angle: Math.round(player.facing / (Math.PI / 2)) * (Math.PI / 2), placed: true });
+        upgrades.beltStock -= 1;
+        showToast(beltConnected(upgrades.belts[upgrades.belts.length - 1])
+          ? "Connected conveyor placed · it will feed the extractor"
+          : "Conveyor placed · connect it to the extractor");
+      }
+
+      function updateConveyors(dt) {
+        const activeBelt = upgrades.belts.find(belt => beltConnected(belt));
+        if (!activeBelt || !resources.some(type => inventory[type] > 0)) {
+          conveyorProgress = 0;
+          return;
+        }
+        conveyorProgress += dt * conveyorTiers[upgrades.conveyor].rate;
+        let moved = 0;
+        while (conveyorProgress >= 1) {
+          const type = resources.find(item => inventory[item] > 0);
+          if (!type) break;
+          inventory[type] -= 1;
+          extractorInput[type] += 1;
+          conveyorProgress -= 1;
+          moved += 1;
+        }
+        if (moved) {
+          renderBackpack();
+          showToast(`${moved} ore carried to the extractor`);
+        }
       }
 
       function showToast(message) {
@@ -850,6 +1348,27 @@
       window.addEventListener("keydown", event => {
         const key = event.key.toLowerCase();
         if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        if (key === "escape" && shopOpen) {
+          closeShop();
+          return;
+        }
+        if (key === "e" && !event.repeat) {
+          const shopDistance = Math.hypot(player.x - shop.x, player.y - shop.y);
+          const extractorDistance = Math.hypot(player.x - extractor.x, player.y - extractor.y);
+          if (!shopOpen && shopDistance < 78 && shopDistance <= extractorDistance) {
+            openShop();
+            return;
+          }
+          if (!shopOpen && extractorDistance < 78) {
+            depositBackpack();
+            return;
+          }
+        }
+        if (key === "b" && !event.repeat) {
+          placeBelt();
+          return;
+        }
+        if (shopOpen) return;
         keys.add(key);
       });
       window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
@@ -858,7 +1377,14 @@
         cancelMining();
       });
       window.addEventListener("resize", resize);
+      document.getElementById("shop-close").addEventListener("click", closeShop);
+      document.getElementById("sell-ores").addEventListener("click", sellRefined);
+      shopContent.addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]");
+        if (button && !button.disabled) buy(button.dataset.action);
+      });
 
+      renderBackpack();
       resize();
       requestAnimationFrame(frame);
     })();
