@@ -328,7 +328,7 @@
       inset: 50% auto auto 50%;
       display: none;
       width: min(480px, calc(100vw - 28px));
-      max-height: min(78vh, 700px);
+      max-height: min(88vh, 820px);
       overflow-y: auto;
       padding: 20px;
       border: 1px solid var(--line);
@@ -388,6 +388,71 @@
     .shop-note { color: var(--muted); font: 9px "DM Mono", monospace; line-height: 1.5; }
     .shop-dialog .shop-close:focus-visible, .shop-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
+    .shop-offer {
+      margin-top: 15px;
+      padding: 13px;
+      border: 1px solid rgba(237, 197, 107, .38);
+      border-radius: 13px;
+      background: linear-gradient(130deg, rgba(237,197,107,.12), rgba(199,238,116,.05));
+    }
+    .offer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .offer-title { color: var(--gold); font: 600 10px "DM Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
+    .offer-clock { color: var(--muted); font: 10px "DM Mono", monospace; }
+    .offer-content { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 9px; }
+    .offer-description { font-size: 12px; font-weight: 600; }
+    .offer-detail { margin-top: 3px; color: var(--muted); font: 9px "DM Mono", monospace; }
+    .offer-status { margin-top: 8px; color: var(--lime); font: 10px "DM Mono", monospace; overflow-wrap: anywhere; }
+    .offer-buy { background: var(--gold); color: #332819; }
+
+    .build-menu {
+      position: absolute;
+      z-index: 3;
+      right: 26px;
+      bottom: 88px;
+      width: 252px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--panel);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, .28);
+      backdrop-filter: blur(12px);
+    }
+
+    .build-menu[hidden] { display: none; }
+    .build-toggle {
+      position: absolute;
+      z-index: 4;
+      right: 26px;
+      bottom: 22px;
+      min-width: 112px;
+      padding: 11px 14px;
+      border: 1px solid rgba(199,238,116,.4);
+      border-radius: 12px;
+      background: rgba(22, 27, 23, .94);
+      color: var(--lime);
+      font: 600 11px "DM Mono", monospace;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(0,0,0,.25);
+    }
+    .build-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .build-title strong { font-size: 12px; }
+    .build-title span { color: var(--muted); font: 9px "DM Mono", monospace; }
+    .build-tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .build-tool {
+      min-height: 38px;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(255,255,255,.04);
+      color: var(--ink);
+      font: 10px "DM Mono", monospace;
+      cursor: pointer;
+    }
+    .build-tool.active { border-color: var(--lime); background: rgba(199,238,116,.12); color: var(--lime); }
+    .build-tool:disabled { opacity: .45; cursor: default; }
+    .build-selection { min-height: 29px; padding-top: 9px; color: var(--muted); font: 9px "DM Mono", monospace; line-height: 1.5; }
+    .build-upgrade { width: 100%; margin-top: 8px; }
+
     @media (max-width: 640px) {
       .topbar { top: 12px; left: 12px; right: 12px; }
       .brand { gap: 8px; padding: 8px 10px; }
@@ -414,6 +479,10 @@
       .shop-heading h2 { font-size: 19px; }
       .shop-card { padding: 9px; }
       .shop-button { min-width: 74px; padding: 8px; }
+      .offer-content { align-items: flex-start; }
+      .build-menu { right: 12px; bottom: 72px; width: min(245px, calc(100vw - 24px)); padding: 11px; }
+      .build-tool { min-height: 34px; font-size: 9px; }
+      .build-toggle { right: 12px; bottom: 12px; min-width: 84px; padding: 9px 10px; }
     }
   </style>
 </head>
@@ -456,11 +525,37 @@
         <div><div class="eyebrow">Deep Hollow supply stand</div><h2 id="shop-title">Shop &amp; workshop</h2></div>
         <button id="shop-close" class="shop-close" aria-label="Close shop">×</button>
       </div>
+      <section class="shop-offer" aria-label="Timed code offer">
+        <div class="offer-head"><span class="offer-title">Timed code offer</span><span id="offer-clock" class="offer-clock">10:00</span></div>
+        <div class="offer-content">
+          <div><div class="offer-description">Mystery reward code</div><div class="offer-detail">A new offer appears every 10 minutes</div></div>
+          <button id="buy-offer" class="shop-button offer-buy" disabled>Wait</button>
+        </div>
+        <div id="offer-status" class="offer-status" aria-live="polite">Next offer in 10:00</div>
+        <div id="offer-code" class="offer-status" hidden>
+          Your code: <code id="offer-code-value"></code>
+          <button id="copy-offer-code" class="shop-button" type="button">Copy code</button>
+        </div>
+      </section>
       <div id="shop-content"></div>
       <div class="shop-footer">
-        <span class="shop-note">Ore is processed automatically at the extractor.<br>Press B to place a purchased conveyor.</span>
+        <span class="shop-note">Build menu: V · rotate preview: R.<br>Collect unconnected miner ore with E.</span>
         <button id="sell-ores" class="shop-button">Sell refined</button>
       </div>
+    </section>
+
+    <button id="build-toggle" class="build-toggle" aria-expanded="false">Build · V</button>
+    <section id="build-menu" class="build-menu" aria-label="Build menu" hidden>
+      <div class="build-title"><strong>Build menu</strong><span>V · R ROTATE</span></div>
+      <div class="build-tools">
+        <button class="build-tool" data-build="straight">Straight belt <span id="straight-stock">0</span></button>
+        <button class="build-tool" data-build="curve">Curved belt <span id="curve-stock">0</span></button>
+        <button class="build-tool" data-build="miner">Auto miner <span id="miner-stock">0</span></button>
+        <button class="build-tool" data-build="select">Select / upgrade</button>
+        <button id="rotate-build" class="build-tool">Rotate · R</button>
+      </div>
+      <div id="build-selection" class="build-selection">Buy parts at the shop, then choose what to build.</div>
+      <button id="upgrade-machine" class="shop-button build-upgrade" hidden>Upgrade selected machine</button>
     </section>
 
     <div id="action-prompt" class="action-prompt" aria-live="polite">
@@ -473,7 +568,7 @@
     <footer class="bottom-row">
       <div class="hint">
         <span class="keycap">WASD</span>
-        <span><strong>WASD</strong> move · <strong>E</strong> mine / use · <strong>B</strong> place a belt.</span>
+        <span>        <strong>WASD</strong> move · <strong>E</strong> mine / use · <strong>V</strong> build · <strong>R</strong> rotate.</span>
       </div>
       <div class="status"><span>●</span>&nbsp; Only you down here</div>
     </footer>
@@ -493,6 +588,13 @@
       const shopDialog = document.getElementById("shop-dialog");
       const shopContent = document.getElementById("shop-content");
       const backpackItems = document.getElementById("backpack-items");
+      const buildMenu = document.getElementById("build-menu");
+      const buildSelectionText = document.getElementById("build-selection");
+      const upgradeButton = document.getElementById("upgrade-machine");
+      const offerInterval = 10 * 60 * 1000;
+      const offerPrice = 100;
+      const offerRewardCode = "YOUR-CODE-HERE";
+      const offerCodes = [];
       const resources = ["stone", "coal", "iron", "gold", "diamond"];
       const resourceInfo = {
         stone: { icon: "⬟", value: 1, label: "Stone" },
@@ -526,14 +628,27 @@
         { name: "Crystal pickaxe", cost: 1000, speed: .4 }
       ];
       const conveyorTiers = [
-        { name: "Basic", cost: 80, rate: 1 },
-        { name: "Average", cost: 240, rate: 2 },
-        { name: "Advanced", cost: 700, rate: 4 },
-        { name: "Pro", cost: 1800, rate: 8 }
+        { name: "Basic", cost: 0, rate: 1 },
+        { name: "Average", cost: 120, rate: 1.5 },
+        { name: "Advanced", cost: 350, rate: 2.2 },
+        { name: "Pro", cost: 850, rate: 3.2 }
       ];
+      const minerTiers = [
+        { name: "Basic", cost: 0, interval: 5 },
+        { name: "Average", cost: 180, interval: 3.8 },
+        { name: "Advanced", cost: 420, interval: 2.8 },
+        { name: "Pro", cost: 900, interval: 1.8 }
+      ];
+      const buildPrices = { straight: 20, curve: 25, miner: 100 };
       const extractor = { x: 1220, y: 510, radius: 36 };
       const shop = { x: 1040, y: 510, radius: 33 };
-      const upgrades = { extractor: 0, pickaxe: 0, conveyor: -1, beltStock: 0, belts: [] };
+      const upgrades = {
+        extractor: 0,
+        pickaxe: 0,
+        belts: [],
+        miners: [],
+        stock: { straight: 0, curve: 0, miner: 0 }
+      };
       const world = { width: 2200, height: 1500 };
       const player = { x: 1080, y: 750, radius: 16, speed: 205, facing: 0 };
       const camera = { x: 0, y: 0 };
@@ -546,9 +661,17 @@
       let toastTimer = 0;
       let previousTime = 0;
       let processingProgress = 0;
-      let conveyorProgress = 0;
       let shopRefreshProgress = 0;
       let shopOpen = false;
+      let availableOffers = 0;
+      let offerNextAt = Date.now() + offerInterval;
+      let offerRefreshProgress = 0;
+      let buildOpen = false;
+      let buildSelection = null;
+      let selectedMachine = null;
+      let buildRotation = 0;
+      let pointerWorld = { x: player.x, y: player.y };
+      let pointerDown = false;
       let width = 0;
       let height = 0;
       let pixelRatio = 1;
@@ -789,34 +912,254 @@
 
       function drawConveyors(time) {
         for (const belt of upgrades.belts) {
+          drawBelt(belt, belt === selectedMachine);
+        }
+        for (const miner of upgrades.miners) {
+          drawMiner(miner, miner === selectedMachine, time);
+        }
+        if (buildSelection && buildSelection !== "select") {
+          const ghost = snappedPointer();
+          const valid = canPlace(buildSelection, ghost.x, ghost.y);
           ctx.save();
-          ctx.translate(belt.x, belt.y);
-          ctx.rotate(belt.angle);
-          ctx.fillStyle = "rgba(0,0,0,.28)";
-          roundRect(ctx, -25, -11, 50, 25, 5);
-          ctx.fill();
-          ctx.fillStyle = belt.placed ? "#546058" : "#6f776b";
-          roundRect(ctx, -25, -15, 50, 24, 5);
-          ctx.fill();
-          ctx.strokeStyle = "#a0a991";
-          ctx.lineWidth = 1.3;
-          ctx.stroke();
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(-22, -13, 44, 20);
-          ctx.clip();
-          ctx.strokeStyle = "#c7ee74";
-          ctx.lineWidth = 2;
-          const offset = (time * .035) % 12;
-          for (let x = -28 + offset; x < 30; x += 12) {
-            ctx.beginPath();
-            ctx.moveTo(x, -12);
-            ctx.lineTo(x + 8, 5);
-            ctx.stroke();
+          ctx.globalAlpha = .58;
+          ctx.translate(ghost.x, ghost.y);
+          ctx.rotate(buildRotation * Math.PI / 2);
+          if (buildSelection === "miner") {
+            drawMinerBody(0, 0, valid ? "#a9cc68" : "#cf665f", false, 0);
+          } else {
+            drawBeltShape(buildSelection === "curve", valid ? "#92ba65" : "#cf665f", 1);
           }
           ctx.restore();
-          ctx.restore();
         }
+      }
+
+      function drawBelt(belt, selected) {
+        ctx.save();
+        ctx.translate(belt.x, belt.y);
+        ctx.rotate(belt.rotation * Math.PI / 2);
+        drawBeltShape(belt.kind === "curve", selected ? "#c7ee74" : "#546058", belt.tier);
+        ctx.restore();
+      }
+
+      function drawBeltShape(curved, color, tier = 0) {
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 29, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 11;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#303a34";
+        ctx.beginPath();
+        if (curved) {
+          ctx.moveTo(-24, 0);
+          ctx.quadraticCurveTo(-24, -24, 0, -24);
+        } else {
+          ctx.moveTo(-24, 0);
+          ctx.lineTo(24, 0);
+        }
+        ctx.stroke();
+        ctx.lineWidth = 5 + tier * .4;
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        if (curved) {
+          ctx.moveTo(-24, 0);
+          ctx.quadraticCurveTo(-24, -24, 0, -24);
+        } else {
+          ctx.moveTo(-24, 0);
+          ctx.lineTo(24, 0);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = "#d7ddca";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const offset = (i - 1) * 8;
+          ctx.beginPath();
+          if (curved) {
+            ctx.arc(-24, -24, 12 + offset, 0, Math.PI / 2);
+          } else {
+            ctx.moveTo(offset, -4);
+            ctx.lineTo(offset, 4);
+          }
+          ctx.stroke();
+        }
+      }
+
+      function drawMiner(miner, selected, time) {
+        ctx.save();
+        ctx.translate(miner.x, miner.y);
+        ctx.rotate(miner.rotation * Math.PI / 2);
+        drawMinerBody(0, 0, selected ? "#c7ee74" : "#8d9d77", true, miner.oreCount);
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = miner.connected ? "#c7ee74" : "#d8a75b";
+        ctx.beginPath();
+        ctx.arc(miner.x, miner.y - 29, 3 + Math.sin(time * .006 + miner.seed) * .7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawMinerBody(x, y, color, detailed, count) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        ctx.beginPath();
+        ctx.ellipse(1, 22, 27, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#3a423b";
+        roundRect(ctx, -23, -18, 46, 38, 8);
+        ctx.fill();
+        ctx.fillStyle = color;
+        roundRect(ctx, -19, -23, 38, 34, 7);
+        ctx.fill();
+        ctx.fillStyle = "#29322d";
+        roundRect(ctx, -12, -15, 24, 14, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#a0a991";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -20);
+        ctx.lineTo(0, -34);
+        ctx.stroke();
+        ctx.fillStyle = "#eac86e";
+        ctx.beginPath();
+        ctx.arc(0, -35, 4, 0, Math.PI * 2);
+        ctx.fill();
+        if (detailed) {
+          ctx.fillStyle = "#f1f0e8";
+          ctx.font = "9px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(String(count), 0, 8);
+        }
+        ctx.restore();
+      }
+
+      function snappedPointer() {
+        return {
+          x: Math.max(48, Math.min(world.width - 48, Math.round(pointerWorld.x / 48) * 48)),
+          y: Math.max(48, Math.min(world.height - 48, Math.round(pointerWorld.y / 48) * 48))
+        };
+      }
+
+      function beltEndpoints(belt) {
+        const angle = belt.rotation * Math.PI / 2;
+        const rotate = ([x, y]) => ({
+          x: belt.x + x * Math.cos(angle) - y * Math.sin(angle),
+          y: belt.y + x * Math.sin(angle) + y * Math.cos(angle)
+        });
+        return belt.kind === "curve"
+          ? [rotate([-24, 0]), rotate([0, -24])]
+          : [rotate([-24, 0]), rotate([24, 0])];
+      }
+
+      function canPlace(kind, x, y) {
+        if (kind === "miner") {
+          const hasRock = nodes.some(node => performance.now() >= node.depletedUntil &&
+            Math.hypot(node.x - x, node.y - y) < 82);
+          const occupied = upgrades.miners.some(miner => Math.hypot(miner.x - x, miner.y - y) < 44);
+          return hasRock && !occupied && Math.hypot(shop.x - x, shop.y - y) > 74 &&
+            Math.hypot(extractor.x - x, extractor.y - y) > 74;
+        }
+        const occupied = upgrades.belts.some(belt => Math.hypot(belt.x - x, belt.y - y) < 24) ||
+          upgrades.miners.some(miner => Math.hypot(miner.x - x, miner.y - y) < 30);
+        return !occupied && Math.hypot(shop.x - x, shop.y - y) > 48 &&
+          Math.hypot(extractor.x - x, extractor.y - y) > 32;
+      }
+
+      function refreshBuildMenu() {
+        document.getElementById("straight-stock").textContent = upgrades.stock.straight;
+        document.getElementById("curve-stock").textContent = upgrades.stock.curve;
+        document.getElementById("miner-stock").textContent = upgrades.stock.miner;
+        buildMenu.querySelectorAll("[data-build]").forEach(button => {
+          button.classList.toggle("active", button.dataset.build === buildSelection);
+        });
+        if (selectedMachine) {
+          const kind = selectedMachine.kind === "miner" ? "Auto miner" : `${selectedMachine.kind} conveyor`;
+          const tier = selectedMachine.kind === "miner" ? minerTiers[selectedMachine.tier] : conveyorTiers[selectedMachine.tier];
+          const next = selectedMachine.kind === "miner" ? minerTiers[selectedMachine.tier + 1] : conveyorTiers[selectedMachine.tier + 1];
+          buildSelectionText.textContent = `${kind} · ${tier.name} · ${next ? `upgrade $${next.cost}` : "MAX TIER"}`;
+          upgradeButton.hidden = !next;
+          upgradeButton.disabled = !next || cashAmount < next.cost;
+          upgradeButton.textContent = next ? `Upgrade to ${next.name} · $${next.cost}` : "Max tier reached";
+        } else if (buildSelection) {
+          const stockKey = buildSelection === "miner" ? "miner" : buildSelection;
+          const stock = upgrades.stock[stockKey];
+          buildSelectionText.textContent = stock > 0
+            ? `${buildSelection === "miner" ? "Auto miner" : `${buildSelection} conveyor`} ready · ${buildRotation * 90}° · move cursor and click to place · R rotates`
+            : `No ${buildSelection} parts. Buy more at the shop.`;
+          upgradeButton.hidden = true;
+        } else {
+          buildSelectionText.textContent = "Buy parts at the shop, then choose what to build.";
+          upgradeButton.hidden = true;
+        }
+      }
+
+      function chooseBuild(kind) {
+        buildSelection = kind;
+        selectedMachine = null;
+        buildOpen = true;
+        buildMenu.hidden = false;
+        buildRotation = 0;
+        refreshBuildMenu();
+      }
+
+      function rotateBuild() {
+        if (!buildOpen || !buildSelection || buildSelection === "select") return;
+        buildRotation = (buildRotation + 1) % 4;
+        refreshBuildMenu();
+      }
+
+      function placeBuild() {
+        if (!buildSelection || buildSelection === "select") return;
+        const position = snappedPointer();
+        const kind = buildSelection === "miner" ? "miner" : buildSelection;
+        const stockKey = kind === "miner" ? "miner" : kind;
+        if (upgrades.stock[stockKey] < 1) {
+          showToast(`Buy a ${kind} at the shop first`);
+          return;
+        }
+        if (!canPlace(kind, position.x, position.y)) {
+          showToast(kind === "miner" ? "Place the miner near a rock" : "That conveyor space is occupied");
+          return;
+        }
+        if (kind === "miner") {
+          const nodeIndex = nodes.findIndex(node => performance.now() >= node.depletedUntil &&
+            Math.hypot(node.x - position.x, node.y - position.y) < 82);
+          upgrades.miners.push({
+            kind: "miner", x: position.x, y: position.y, rotation: buildRotation,
+            nodeIndex, tier: 0, ore: Object.fromEntries(resources.map(type => [type, 0])),
+            oreCount: 0, progress: 0, transferProgress: 0, connected: false, seed: upgrades.miners.length * 17 + 9
+          });
+        } else {
+          upgrades.belts.push({
+            kind, x: position.x, y: position.y, rotation: buildRotation, tier: 0
+          });
+        }
+        upgrades.stock[stockKey] -= 1;
+        showToast(`${kind === "miner" ? "Auto miner" : `${kind} conveyor`} placed`);
+        refreshBuildMenu();
+      }
+
+      function selectMachineAt(x, y) {
+        const machines = [...upgrades.miners, ...upgrades.belts];
+        selectedMachine = machines.find(machine => Math.hypot(machine.x - x, machine.y - y) < 35) || null;
+        if (selectedMachine) {
+          buildSelection = "select";
+          refreshBuildMenu();
+          showToast("Machine selected · upgrade from the build menu");
+        } else {
+          showToast("No machine there to select");
+        }
+      }
+
+      function upgradeSelectedMachine() {
+        if (!selectedMachine) return;
+        const tiers = selectedMachine.kind === "miner" ? minerTiers : conveyorTiers;
+        const next = tiers[selectedMachine.tier + 1];
+        if (!next || cashAmount < next.cost) return;
+        updateCash(-next.cost);
+        selectedMachine.tier += 1;
+        showToast(`${selectedMachine.kind === "miner" ? "Auto miner" : "Conveyor"} upgraded to ${next.name}`);
+        refreshBuildMenu();
       }
 
       function drawNode(node, index) {
@@ -975,16 +1318,16 @@
 
       function update(dt, time) {
         if (!shopOpen) {
-        const dx = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
-        const dy = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
-        const length = Math.hypot(dx, dy) || 1;
-        if (dx || dy) {
-          const moveX = dx / length * player.speed * dt;
-          const moveY = dy / length * player.speed * dt;
-          player.facing = Math.atan2(dy, dx);
-          tryMove(player.x + moveX, player.y);
-          tryMove(player.x, player.y + moveY);
-        }
+          const dx = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
+          const dy = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
+          const length = Math.hypot(dx, dy) || 1;
+          if (dx || dy) {
+            const moveX = dx / length * player.speed * dt;
+            const moveY = dy / length * player.speed * dt;
+            player.facing = Math.atan2(dy, dx);
+            tryMove(player.x + moveX, player.y);
+            tryMove(player.x, player.y + moveY);
+          }
         }
 
         camera.x = Math.max(0, Math.min(world.width - width, player.x - width / 2));
@@ -994,7 +1337,12 @@
         updatePrompt();
         updateMining(dt, time);
         updateExtractor(dt);
+        updateAutoMiners(dt, time);
         updateConveyors(dt);
+        while (Date.now() >= offerNextAt) {
+          availableOffers += 1;
+          offerNextAt += offerInterval;
+        }
         document.getElementById("extractor-status").textContent =
           `${extractorTiers[upgrades.extractor].name} · ${Object.values(extractorInput).some(count => count > 0) ? "processing" : "idle"}`;
         if (shopOpen) {
@@ -1002,6 +1350,11 @@
           if (shopRefreshProgress >= .5) {
             shopRefreshProgress = 0;
             renderShop();
+          }
+          offerRefreshProgress += dt;
+          if (offerRefreshProgress >= 1) {
+            offerRefreshProgress = 0;
+            renderOffer();
           }
         }
         if (toastTimer > 0) {
@@ -1019,6 +1372,11 @@
           shopDistance < Math.hypot(player.x - shop.x, player.y - shop.y)) return;
         if (extractorDistance < extractor.radius + player.radius &&
           extractorDistance < Math.hypot(player.x - extractor.x, player.y - extractor.y)) return;
+        for (const machine of [...upgrades.miners, ...upgrades.belts]) {
+          const distance = Math.hypot(x - machine.x, y - machine.y);
+          const currentDistance = Math.hypot(player.x - machine.x, player.y - machine.y);
+          if (distance < player.radius + 16 && distance < currentDistance) return;
+        }
         for (const node of nodes) {
           if (performance.now() < node.depletedUntil) continue;
           const distance = Math.hypot(x - node.x, y - node.y);
@@ -1052,15 +1410,28 @@
       function updatePrompt() {
         const shopDistance = Math.hypot(player.x - shop.x, player.y - shop.y);
         const extractorDistance = Math.hypot(player.x - extractor.x, player.y - extractor.y);
+        const nearbyMiner = upgrades.miners
+          .map(miner => ({ miner, distance: Math.hypot(player.x - miner.x, player.y - miner.y) }))
+          .filter(entry => entry.distance < 72)
+          .sort((a, b) => a.distance - b.distance)[0];
         const station = shopDistance < 78 && shopDistance <= extractorDistance
           ? { kind: "shop", x: shop.x, y: shop.y, title: "Supply shop", action: "E · OPEN SHOP" }
           : extractorDistance < 78
             ? { kind: "extractor", x: extractor.x, y: extractor.y, title: `${extractorTiers[upgrades.extractor].name} ore extractor`, action: "E · LOAD ORE" }
             : null;
-        if (station) {
+        if (station && (!nearbyMiner || Math.hypot(player.x - station.x, player.y - station.y) <= nearbyMiner.distance)) {
           promptTitle.textContent = station.title;
           prompt.querySelector(".prompt-sub").textContent = station.action;
           positionOverlay(prompt, station.x, station.y, -54);
+          prompt.classList.add("visible");
+          mineMeter.classList.remove("visible");
+          if (miningNode) cancelMining();
+          return;
+        }
+        if (nearbyMiner) {
+          promptTitle.textContent = `Auto miner · ${nearbyMiner.miner.oreCount} ore`;
+          prompt.querySelector(".prompt-sub").textContent = "E · COLLECT ORE";
+          positionOverlay(prompt, nearbyMiner.miner.x, nearbyMiner.miner.y, -54);
           prompt.classList.add("visible");
           mineMeter.classList.remove("visible");
           if (miningNode) cancelMining();
@@ -1131,7 +1502,7 @@
         while (processingProgress >= tier.speed) {
           const ore = resources.find(type => extractorInput[type] > 0);
           if (!ore) {
-            processingProgress = Math.min(processingProgress, tier.speed);
+            processingProgress = 0;
             return;
           }
           extractorInput[ore] -= 1;
@@ -1142,6 +1513,13 @@
 
       function openShop() {
         shopOpen = true;
+        buildOpen = false;
+        buildMenu.hidden = true;
+        const buildToggle = document.getElementById("build-toggle");
+        buildToggle.setAttribute("aria-expanded", "false");
+        buildToggle.hidden = true;
+        buildSelection = null;
+        selectedMachine = null;
         keys.clear();
         cancelMining();
         shopDialog.classList.add("visible");
@@ -1152,6 +1530,7 @@
       function closeShop() {
         shopOpen = false;
         shopDialog.classList.remove("visible");
+        document.getElementById("build-toggle").hidden = false;
       }
 
       function card(title, detail, action, cost, disabled = false, buttonText = null) {
@@ -1164,14 +1543,12 @@
       function renderShop() {
         const extractorTier = upgrades.extractor;
         const pickaxeTier = upgrades.pickaxe;
-        const beltTier = upgrades.conveyor;
         const inputSummary = resources.filter(type => extractorInput[type] > 0)
           .map(type => `${resourceInfo[type].label} ${extractorInput[type]}`).join(" · ") || "Empty";
         const outputSummary = resources.filter(type => extractorOutput[type] > 0)
           .map(type => `${resourceInfo[type].label} ${extractorOutput[type]}`).join(" · ") || "Nothing refined yet";
         const nextExtractor = extractorTiers[extractorTier + 1];
         const nextPickaxe = pickaxes[pickaxeTier + 1];
-        const nextBelt = conveyorTiers[beltTier + 1];
         const section = (title, content) => `<section class="shop-section"><div class="shop-section-title">${title}</div>${content}</section>`;
 
         shopContent.innerHTML = [
@@ -1186,18 +1563,36 @@
               nextPickaxe ? "Faster swings, more ore per minute" : `${pickaxes[pickaxeTier].name} equipped`,
               "pickaxe", nextPickaxe?.cost || 0, !nextPickaxe || cashAmount < nextPickaxe.cost,
               nextPickaxe ? `$${nextPickaxe.cost}` : "MAX")),
-          section("Conveyors · automate ore delivery",
-            card(beltTier < 0 ? "Unlock basic conveyor" : `Upgrade to ${nextBelt?.name || "Pro"} belts`,
-              beltTier < 0 ? "Place your first belt with B · $80" : `${conveyorTiers[beltTier].name} belts move ${conveyorTiers[beltTier].rate} ore/s`,
-              "conveyor", beltTier < 0 ? conveyorTiers[0].cost : nextBelt?.cost || 0,
-              beltTier < 0 ? cashAmount < conveyorTiers[0].cost : !nextBelt || cashAmount < nextBelt.cost,
-              beltTier < 0 ? `$${conveyorTiers[0].cost}` : nextBelt ? `$${nextBelt.cost}` : "MAX"),
-            beltTier >= 0
-              ? card("Buy 2 conveyor sections", `${upgrades.beltStock} ready to place · press B to extend the auto-feed line`,
-                "segment", 45, cashAmount < 45, "$45")
-              : `<div class="shop-card"><div><div class="shop-card-title">Belt sections</div><div class="shop-card-detail">Unlock conveyors to start building</div></div><button class="shop-button" disabled>LOCKED</button></div>`)
+          section("Straight conveyor tracks",
+            card("Straight conveyor", `${upgrades.stock.straight} in storage · choose in build menu`,
+              "buy-straight", buildPrices.straight, cashAmount < buildPrices.straight, `$${buildPrices.straight}`)),
+          section("Curved conveyor tracks",
+            card("Curved conveyor", `${upgrades.stock.curve} in storage · choose in build menu`,
+              "buy-curve", buildPrices.curve, cashAmount < buildPrices.curve, `$${buildPrices.curve}`)),
+          section("Machines · automate mining",
+            card("Auto miner", `${upgrades.stock.miner} in storage · place beside a rock`,
+              "buy-miner", buildPrices.miner, cashAmount < buildPrices.miner, `$${buildPrices.miner}`))
         ].join("");
         document.getElementById("sell-ores").disabled = !resources.some(type => extractorOutput[type] > 0);
+        renderOffer();
+      }
+
+      function renderOffer() {
+        const remaining = Math.max(0, Math.ceil((offerNextAt - Date.now()) / 1000));
+        const minutes = Math.floor(remaining / 60).toString().padStart(2, "0");
+        const seconds = (remaining % 60).toString().padStart(2, "0");
+        document.getElementById("offer-clock").textContent = availableOffers > 0 ? "AVAILABLE" : `${minutes}:${seconds}`;
+        const button = document.getElementById("buy-offer");
+        button.disabled = availableOffers < 1 || cashAmount < offerPrice;
+        button.textContent = availableOffers < 1 ? "Wait" : cashAmount < offerPrice ? "Need $100" : `Buy $${offerPrice}`;
+        document.getElementById("offer-status").textContent = availableOffers > 0
+          ? `${availableOffers} offer${availableOffers === 1 ? "" : "s"} ready · purchase to receive your code`
+          : `Next offer in ${minutes}:${seconds}`;
+        const codePanel = document.getElementById("offer-code");
+        codePanel.hidden = offerCodes.length < 1;
+        if (offerCodes.length) {
+          document.getElementById("offer-code-value").textContent = offerCodes[offerCodes.length - 1];
+        }
       }
 
       let cashAmount = 250;
@@ -1205,6 +1600,27 @@
       function updateCash(amount) {
         cashAmount += amount;
         document.getElementById("cash").textContent = cashAmount;
+        renderOffer();
+      }
+
+      function buyOffer() {
+        if (availableOffers < 1 || cashAmount < offerPrice) return;
+        updateCash(-offerPrice);
+        availableOffers -= 1;
+        offerCodes.push(offerRewardCode);
+        showToast("Offer purchased · your reward code is ready");
+        renderOffer();
+      }
+
+      async function copyOfferCode() {
+        const code = offerCodes[offerCodes.length - 1];
+        if (!code) return;
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast("Reward code copied");
+        } catch {
+          showToast(`Your reward code: ${code}`);
+        }
       }
 
       function buy(action) {
@@ -1220,27 +1636,19 @@
           updateCash(-next.cost);
           upgrades.pickaxe += 1;
           showToast(`${next.name} equipped`);
-        } else if (action === "conveyor") {
-          if (upgrades.conveyor < 0) {
-            if (cashAmount < conveyorTiers[0].cost) return;
-            updateCash(-conveyorTiers[0].cost);
-            upgrades.conveyor = 0;
-            upgrades.beltStock += 1;
-            showToast("Basic conveyor unlocked · press B to place it");
-          } else {
-            const next = conveyorTiers[upgrades.conveyor + 1];
-            if (!next || cashAmount < next.cost) return;
-            updateCash(-next.cost);
-            upgrades.conveyor += 1;
-            upgrades.beltStock += 2;
-            showToast(`${next.name} conveyor sections ready`);
-          }
-        } else if (action === "segment" && upgrades.conveyor >= 0 && cashAmount >= 45) {
-          updateCash(-45);
-          upgrades.beltStock += 2;
-          showToast("2 conveyor sections added");
+        } else if (action === "buy-straight" || action === "buy-curve" || action === "buy-miner") {
+          const purchase = {
+            "buy-straight": { stock: "straight", price: buildPrices.straight, label: "Straight conveyor" },
+            "buy-curve": { stock: "curve", price: buildPrices.curve, label: "Curved conveyor" },
+            "buy-miner": { stock: "miner", price: buildPrices.miner, label: "Auto miner" }
+          }[action];
+          if (cashAmount < purchase.price) return;
+          updateCash(-purchase.price);
+          upgrades.stock[purchase.stock] += 1;
+          showToast(`${purchase.label} added to build inventory`);
         }
         renderShop();
+        refreshBuildMenu();
       }
 
       function sellRefined() {
@@ -1273,62 +1681,102 @@
         showToast(`${total} ore loaded into the extractor`);
       }
 
-      function beltConnected(start) {
+      function beltsTouch(first, second) {
+        const firstEnds = beltEndpoints(first);
+        const secondEnds = beltEndpoints(second);
+        return firstEnds.some(a => secondEnds.some(b => Math.hypot(a.x - b.x, a.y - b.y) < 9));
+      }
+
+      function connectedBeltPath(machine) {
+        const starters = upgrades.belts.filter(belt =>
+          beltEndpoints(belt).some(point => Math.hypot(point.x - machine.x, point.y - machine.y) < 48));
+        const queue = starters.map(belt => [belt]);
         const visited = new Set();
-        const queue = [start];
         while (queue.length) {
-          const belt = queue.shift();
-          if (visited.has(belt)) continue;
-          visited.add(belt);
-          if (Math.hypot(belt.x - extractor.x, belt.y - extractor.y) < 72) return true;
-          for (const neighbor of upgrades.belts) {
-            if (!visited.has(neighbor) && Math.hypot(neighbor.x - belt.x, neighbor.y - belt.y) < 56) {
-              queue.push(neighbor);
+          const path = queue.shift();
+          const last = path[path.length - 1];
+          if (visited.has(last)) continue;
+          visited.add(last);
+          if (beltEndpoints(last).some(point => Math.hypot(point.x - extractor.x, point.y - extractor.y) < 55)) {
+            return path;
+          }
+          for (const next of upgrades.belts) {
+            if (!visited.has(next) && !path.includes(next) && beltsTouch(last, next)) {
+              queue.push([...path, next]);
             }
           }
         }
-        return false;
+        return null;
       }
 
-      function placeBelt() {
-        if (shopOpen) return;
-        if (upgrades.beltStock < 1) {
-          showToast("Buy a conveyor section at the shop first");
-          return;
+      function updateAutoMiners(dt, time) {
+        for (const miner of upgrades.miners) {
+          const node = nodes[miner.nodeIndex];
+          miner.connected = Boolean(connectedBeltPath(miner));
+          if (!node || performance.now() < node.depletedUntil) continue;
+          miner.progress += dt;
+          if (miner.progress < minerTiers[miner.tier].interval) continue;
+          miner.progress = 0;
+          const ore = node.contents[node.contentsIndex];
+          miner.ore[ore] += 1;
+          miner.oreCount += 1;
+          node.contentsIndex += 1;
+          if (node.contentsIndex >= node.contents.length) {
+            node.contentsIndex = 0;
+            node.depletedUntil = time + 16000;
+          }
         }
-        const x = Math.round(player.x / 48) * 48;
-        const y = Math.round(player.y / 48) * 48;
-        if (upgrades.belts.some(belt => Math.hypot(belt.x - x, belt.y - y) < 16)) {
-          showToast("There's already a conveyor here");
-          return;
+      }
+
+      function collectMiner(miner) {
+        let count = 0;
+        for (const type of resources) {
+          count += miner.ore[type];
+          inventory[type] += miner.ore[type];
+          miner.ore[type] = 0;
         }
-        upgrades.belts.push({ x, y, angle: Math.round(player.facing / (Math.PI / 2)) * (Math.PI / 2), placed: true });
-        upgrades.beltStock -= 1;
-        showToast(beltConnected(upgrades.belts[upgrades.belts.length - 1])
-          ? "Connected conveyor placed · it will feed the extractor"
-          : "Conveyor placed · connect it to the extractor");
+        miner.oreCount = 0;
+        renderBackpack();
+        showToast(count ? `${count} ore collected from auto miner` : "This auto miner has no ore yet");
       }
 
       function updateConveyors(dt) {
-        const activeBelt = upgrades.belts.find(belt => beltConnected(belt));
-        if (!activeBelt || !resources.some(type => inventory[type] > 0)) {
-          conveyorProgress = 0;
-          return;
+        let delivered = 0;
+        for (const miner of upgrades.miners) {
+          const path = connectedBeltPath(miner);
+          miner.connected = Boolean(path);
+          if (!path || !miner.oreCount) continue;
+          const rate = Math.min(...path.map(belt => conveyorTiers[belt.tier].rate));
+          miner.transferProgress += dt * rate;
+          while (miner.transferProgress >= 1) {
+            const type = resources.find(item => miner.ore[item] > 0);
+            if (!type) break;
+            miner.ore[type] -= 1;
+            miner.oreCount -= 1;
+            extractorInput[type] += 1;
+            miner.transferProgress -= 1;
+            delivered++;
+          }
         }
-        conveyorProgress += dt * conveyorTiers[upgrades.conveyor].rate;
-        let moved = 0;
-        while (conveyorProgress >= 1) {
-          const type = resources.find(item => inventory[item] > 0);
-          if (!type) break;
-          inventory[type] -= 1;
-          extractorInput[type] += 1;
-          conveyorProgress -= 1;
-          moved += 1;
-        }
-        if (moved) {
-          renderBackpack();
-          showToast(`${moved} ore carried to the extractor`);
-        }
+        if (delivered) showToast(`${delivered} ore sent to the extractor`);
+      }
+
+      function toggleBuildMenu() {
+        buildOpen = !buildOpen;
+        buildMenu.hidden = !buildOpen;
+        document.getElementById("build-toggle").setAttribute("aria-expanded", String(buildOpen));
+        buildSelection = buildOpen ? "select" : null;
+        selectedMachine = null;
+        if (buildOpen) keys.clear();
+        refreshBuildMenu();
+      }
+
+      function updatePointer(event) {
+        const rect = canvas.getBoundingClientRect();
+        pointerWorld = {
+          x: (event.clientX - rect.left) * width / rect.width + camera.x,
+          y: (event.clientY - rect.top) * height / rect.height + camera.y
+        };
       }
 
       function showToast(message) {
@@ -1352,20 +1800,46 @@
           closeShop();
           return;
         }
+        if (shopOpen) return;
         if (key === "e" && !event.repeat) {
           const shopDistance = Math.hypot(player.x - shop.x, player.y - shop.y);
           const extractorDistance = Math.hypot(player.x - extractor.x, player.y - extractor.y);
-          if (!shopOpen && shopDistance < 78 && shopDistance <= extractorDistance) {
+          const nearbyMiner = upgrades.miners
+            .map(miner => ({ miner, distance: Math.hypot(player.x - miner.x, player.y - miner.y) }))
+            .filter(entry => entry.distance < 72)
+            .sort((a, b) => a.distance - b.distance)[0];
+          const actions = [
+            shopDistance < 78 ? { kind: "shop", distance: shopDistance } : null,
+            extractorDistance < 78 ? { kind: "extractor", distance: extractorDistance } : null,
+            nearbyMiner ? { kind: "miner", distance: nearbyMiner.distance, miner: nearbyMiner.miner } : null
+          ].filter(Boolean).sort((a, b) => a.distance - b.distance);
+          const action = actions[0];
+          if (action?.kind === "shop") {
             openShop();
             return;
           }
-          if (!shopOpen && extractorDistance < 78) {
+          if (action?.kind === "miner") {
+            collectMiner(action.miner);
+            return;
+          }
+          if (action?.kind === "extractor") {
             depositBackpack();
             return;
           }
         }
+        if (key === "v" && !event.repeat) {
+          toggleBuildMenu();
+          return;
+        }
         if (key === "b" && !event.repeat) {
-          placeBelt();
+          if (!buildOpen) toggleBuildMenu();
+          if (upgrades.stock.straight > 0) chooseBuild("straight");
+          else if (upgrades.stock.curve > 0) chooseBuild("curve");
+          else showToast("Buy conveyor parts at the shop first");
+          return;
+        }
+        if (key === "r" && !event.repeat && buildOpen && buildSelection && buildSelection !== "select") {
+          rotateBuild();
           return;
         }
         if (shopOpen) return;
@@ -1374,17 +1848,45 @@
       window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
       window.addEventListener("blur", () => {
         keys.clear();
+        pointerDown = false;
         cancelMining();
       });
       window.addEventListener("resize", resize);
       document.getElementById("shop-close").addEventListener("click", closeShop);
       document.getElementById("sell-ores").addEventListener("click", sellRefined);
+      document.getElementById("buy-offer").addEventListener("click", buyOffer);
+      document.getElementById("copy-offer-code").addEventListener("click", copyOfferCode);
+      document.getElementById("build-toggle").addEventListener("click", toggleBuildMenu);
+      document.getElementById("rotate-build").addEventListener("click", rotateBuild);
+      buildMenu.addEventListener("click", event => {
+        const button = event.target.closest("button[data-build]");
+        if (button) chooseBuild(button.dataset.build);
+      });
+      upgradeButton.addEventListener("click", upgradeSelectedMachine);
+      canvas.addEventListener("pointermove", updatePointer);
+      canvas.addEventListener("pointerdown", event => {
+        if (!buildOpen || event.button !== 0) return;
+        updatePointer(event);
+        pointerDown = true;
+        if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      canvas.addEventListener("pointerup", event => {
+        if (!pointerDown) return;
+        updatePointer(event);
+        pointerDown = false;
+        const position = snappedPointer();
+        if (buildSelection === "select") selectMachineAt(position.x, position.y);
+        else placeBuild();
+      });
+      canvas.addEventListener("pointercancel", () => { pointerDown = false; });
       shopContent.addEventListener("click", event => {
         const button = event.target.closest("button[data-action]");
         if (button && !button.disabled) buy(button.dataset.action);
       });
 
       renderBackpack();
+      renderOffer();
       resize();
       requestAnimationFrame(frame);
     })();
