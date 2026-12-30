@@ -1,1 +1,867 @@
-a
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101411">
+  <link rel="icon" href="data:,">
+  <title>Deep Hollow — Cave Miner</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f1f0e8;
+      --muted: #a0a69b;
+      --panel: rgba(22, 27, 23, .9);
+      --line: rgba(228, 234, 217, .13);
+      --lime: #c7ee74;
+      --gold: #edc56b;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #101411;
+      color: var(--ink);
+      font-family: "Space Grotesk", system-ui, sans-serif;
+    }
+
+    body { min-height: 420px; }
+
+    #game {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      isolation: isolate;
+      background: #24271f;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: auto;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(8, 12, 9, .38), transparent 27%, transparent 70%, rgba(8, 12, 9, .48)),
+        radial-gradient(ellipse at center, transparent 35%, rgba(4, 7, 5, .48) 100%);
+    }
+
+    .topbar {
+      position: absolute;
+      z-index: 2;
+      top: 22px;
+      left: 26px;
+      right: 26px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+    }
+
+    .brand, .wallet, .inventory, .hint, .depth {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, .2);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 15px 11px 12px;
+      border-radius: 14px;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border-radius: 11px;
+      background: #c7ee74;
+      color: #28321d;
+      font-size: 20px;
+      font-weight: 700;
+      transform: rotate(-5deg);
+    }
+
+    .brand-name {
+      font-size: 13px;
+      line-height: 1.05;
+      letter-spacing: .11em;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      margin-top: 5px;
+      color: var(--muted);
+      font: 10px "DM Mono", monospace;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .wallet {
+      min-width: 138px;
+      padding: 10px 15px 11px;
+      border-radius: 14px;
+      text-align: right;
+    }
+
+    .eyebrow {
+      color: var(--muted);
+      font: 10px "DM Mono", monospace;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .cash {
+      margin-top: 3px;
+      color: var(--gold);
+      font-size: 22px;
+      line-height: 1;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .left-rail {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      left: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transform: translateY(-50%);
+    }
+
+    .inventory {
+      width: 174px;
+      padding: 14px;
+      border-radius: 15px;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 11px;
+      color: var(--muted);
+      font: 10px "DM Mono", monospace;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .bag-icon { color: var(--lime); font-size: 14px; }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid rgba(228, 234, 217, .08);
+    }
+
+    .item-icon {
+      display: grid;
+      width: 29px;
+      height: 29px;
+      flex: 0 0 29px;
+      place-items: center;
+      border-radius: 9px;
+      background: rgba(219, 223, 208, .09);
+      font-size: 15px;
+    }
+
+    .item-copy { flex: 1; }
+    .item-name { font-size: 12px; font-weight: 600; }
+    .item-value { margin-top: 2px; color: var(--muted); font: 9px "DM Mono", monospace; }
+    .item-count { font: 500 14px "DM Mono", monospace; color: var(--ink); }
+
+    .depth {
+      width: 174px;
+      padding: 12px 14px;
+      border-radius: 14px;
+    }
+
+    .depth-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 7px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .depth-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 11px rgba(199, 238, 116, .7);
+    }
+
+    .bottom-row {
+      position: absolute;
+      z-index: 2;
+      right: 26px;
+      bottom: 22px;
+      left: 26px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+    }
+
+    .hint {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: min(480px, 70vw);
+      min-height: 56px;
+      padding: 10px 15px;
+      border-radius: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .keycap {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 32px;
+      place-items: center;
+      border: 1px solid rgba(241, 240, 232, .22);
+      border-bottom-width: 3px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .06);
+      color: var(--ink);
+      font: 12px "DM Mono", monospace;
+    }
+
+    .hint strong { color: var(--ink); font-weight: 600; }
+
+    .status {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      font: 10px "DM Mono", monospace;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .status span { color: var(--lime); }
+
+    .action-prompt {
+      position: absolute;
+      z-index: 3;
+      display: none;
+      min-width: 174px;
+      padding: 9px 12px;
+      border: 1px solid rgba(219, 229, 201, .2);
+      border-radius: 12px;
+      background: rgba(17, 22, 18, .92);
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+      pointer-events: none;
+    }
+
+    .action-prompt.visible { display: block; }
+    .prompt-title { color: var(--ink); font-size: 12px; font-weight: 600; }
+    .prompt-sub { margin-top: 4px; color: var(--muted); font: 9px "DM Mono", monospace; letter-spacing: .06em; }
+    .prompt-sub kbd { color: var(--lime); font: inherit; }
+
+    .toast {
+      position: absolute;
+      z-index: 4;
+      top: 92px;
+      left: 50%;
+      padding: 9px 14px;
+      border: 1px solid rgba(199, 238, 116, .32);
+      border-radius: 999px;
+      background: rgba(17, 22, 18, .93);
+      color: var(--lime);
+      font: 11px "DM Mono", monospace;
+      letter-spacing: .04em;
+      opacity: 0;
+      transform: translate(-50%, -8px);
+      transition: opacity .2s, transform .2s;
+      pointer-events: none;
+    }
+
+    .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    .mine-meter {
+      position: absolute;
+      z-index: 3;
+      display: none;
+      width: 94px;
+      height: 4px;
+      overflow: hidden;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, .4);
+      pointer-events: none;
+    }
+
+    .mine-meter.visible { display: block; }
+    .mine-meter-fill { width: 0; height: 100%; border-radius: inherit; background: var(--lime); }
+
+    @media (max-width: 640px) {
+      .topbar { top: 12px; left: 12px; right: 12px; }
+      .brand { gap: 8px; padding: 8px 10px; }
+      .brand-mark { width: 31px; height: 31px; border-radius: 9px; font-size: 17px; }
+      .brand-name { font-size: 11px; }
+      .brand-sub { font-size: 8px; }
+      .wallet { min-width: 102px; padding: 8px 10px; }
+      .cash { font-size: 19px; }
+      .left-rail { top: auto; right: 12px; bottom: 79px; left: auto; transform: none; }
+      .inventory { width: 142px; padding: 10px 11px; }
+      .panel-title { margin-bottom: 6px; }
+      .item { gap: 7px; padding: 6px 0; }
+      .item-icon { width: 25px; height: 25px; flex-basis: 25px; }
+      .item-name { font-size: 11px; }
+      .item-value { font-size: 8px; }
+      .item-count { font-size: 12px; }
+      .depth { display: none; }
+      .bottom-row { right: 12px; bottom: 12px; left: 12px; }
+      .hint { max-width: 100%; min-height: 50px; gap: 9px; padding: 8px 10px; font-size: 10px; }
+      .keycap { width: 28px; height: 28px; flex-basis: 28px; }
+      .status { display: none; }
+      .toast { top: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <main id="game" aria-label="Deep Hollow cave mining game">
+    <canvas id="world" aria-label="Cave game world"></canvas>
+    <div class="vignette"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">☺</div>
+        <div>
+          <div class="brand-name">DEEP HOLLOW</div>
+          <div class="brand-sub">Cave miner · day 01</div>
+        </div>
+      </div>
+      <div class="wallet" aria-label="Cash">
+        <div class="eyebrow">Your cash</div>
+        <div class="cash">$<span id="cash">250</span></div>
+      </div>
+    </header>
+
+    <aside class="left-rail" aria-label="Inventory and location">
+      <section class="inventory">
+        <div class="panel-title">Backpack <span class="bag-icon" aria-hidden="true">▤</span></div>
+        <div class="item">
+          <div class="item-icon" aria-hidden="true">⬟</div>
+          <div class="item-copy"><div class="item-name">Stone</div><div class="item-value">Common find</div></div>
+          <div class="item-count" id="stone-count">0</div>
+        </div>
+        <div class="item">
+          <div class="item-icon" aria-hidden="true">◆</div>
+          <div class="item-copy"><div class="item-name">Coal</div><div class="item-value">Common find</div></div>
+          <div class="item-count" id="coal-count">0</div>
+        </div>
+      </section>
+      <section class="depth">
+        <div class="eyebrow">Current location</div>
+        <div class="depth-line"><span>Starter cave</span><span class="depth-dot" aria-hidden="true"></span></div>
+      </section>
+    </aside>
+
+    <div id="action-prompt" class="action-prompt" aria-live="polite">
+      <div class="prompt-title" id="prompt-title">Coal seam</div>
+      <div class="prompt-sub"><kbd>E</kbd> · HOLD TO MINE</div>
+    </div>
+    <div id="mine-meter" class="mine-meter" aria-hidden="true"><div id="mine-meter-fill" class="mine-meter-fill"></div></div>
+    <div id="toast" class="toast" role="status"></div>
+
+    <footer class="bottom-row">
+      <div class="hint">
+        <span class="keycap">WASD</span>
+        <span><strong>Move around</strong> the cave. Find a rock and hold <strong>E</strong> to mine.</span>
+      </div>
+      <div class="status"><span>●</span>&nbsp; Only you down here</div>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("world");
+      const ctx = canvas.getContext("2d");
+      const game = document.getElementById("game");
+      const prompt = document.getElementById("action-prompt");
+      const promptTitle = document.getElementById("prompt-title");
+      const mineMeter = document.getElementById("mine-meter");
+      const mineMeterFill = document.getElementById("mine-meter-fill");
+      const toast = document.getElementById("toast");
+      const assets = {
+        background: loadImage("background.png"),
+        stone: loadImage("stone.png"),
+        coal: loadImage("coal.png"),
+        player: loadImage("player.png")
+      };
+      const inventory = { stone: 0, coal: 0 };
+      const world = { width: 2200, height: 1500 };
+      const player = { x: 1080, y: 750, radius: 16, speed: 205, facing: 0 };
+      const camera = { x: 0, y: 0 };
+      const keys = new Set();
+      const mineDuration = 1.15;
+      const mineRange = 82;
+      let nearbyNode = null;
+      let miningNode = null;
+      let mineProgress = 0;
+      let toastTimer = 0;
+      let previousTime = 0;
+      let width = 0;
+      let height = 0;
+      let pixelRatio = 1;
+
+      function loadImage(filename) {
+        const image = new Image();
+        fetch(filename)
+          .then(response => response.ok ? response.blob() : null)
+          .then(blob => {
+            if (blob) image.src = URL.createObjectURL(blob);
+          })
+          .catch(() => {});
+        return image;
+      }
+
+      function imageReady(image) {
+        return image.complete && image.naturalWidth > 0;
+      }
+
+      const nodes = [
+        { x: 835, y: 510, type: "stone" }, { x: 1015, y: 430, type: "coal" },
+        { x: 1260, y: 495, type: "stone" }, { x: 1450, y: 570, type: "coal" },
+        { x: 690, y: 740, type: "coal" }, { x: 910, y: 850, type: "stone" },
+        { x: 1280, y: 810, type: "coal" }, { x: 1515, y: 900, type: "stone" },
+        { x: 540, y: 1030, type: "stone" }, { x: 800, y: 1150, type: "coal" },
+        { x: 1090, y: 1080, type: "stone" }, { x: 1385, y: 1190, type: "coal" },
+        { x: 1740, y: 470, type: "stone" }, { x: 1820, y: 720, type: "coal" },
+        { x: 1800, y: 1040, type: "stone" }, { x: 1110, y: 590, type: "coal" },
+        { x: 610, y: 560, type: "stone" }, { x: 1570, y: 680, type: "coal" },
+        { x: 960, y: 1260, type: "stone" }, { x: 1650, y: 1230, type: "coal" }
+      ].map((node, index) => ({
+        ...node, radius: 25 + (index % 3) * 3, hits: 0, depletedUntil: 0, seed: index * 13 + 5
+      }));
+
+      function resize() {
+        const rect = game.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * pixelRatio);
+        canvas.height = Math.round(height * pixelRatio);
+        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      }
+
+      function seeded(seed) {
+        let value = seed >>> 0;
+        return () => {
+          value = (value * 1664525 + 1013904223) >>> 0;
+          return value / 4294967296;
+        };
+      }
+
+      const floorMarks = [];
+      const randomFloor = seeded(6421);
+      for (let i = 0; i < 420; i++) {
+        floorMarks.push({
+          x: randomFloor() * world.width,
+          y: randomFloor() * world.height,
+          radius: 2 + randomFloor() * 10,
+          alpha: .025 + randomFloor() * .07,
+          light: randomFloor() > .45
+        });
+      }
+
+      const pebbles = [];
+      const randomPebbles = seeded(982);
+      for (let i = 0; i < 185; i++) {
+        pebbles.push({ x: randomPebbles() * world.width, y: randomPebbles() * world.height, r: 1 + randomPebbles() * 2.5 });
+      }
+
+      const torches = [
+        { x: 465, y: 425 }, { x: 1760, y: 420 }, { x: 470, y: 1280 }, { x: 1790, y: 1300 },
+        { x: 1090, y: 300 }, { x: 1090, y: 1390 }
+      ];
+
+      function roundRect(context, x, y, w, h, r) {
+        context.beginPath();
+        context.roundRect(x, y, w, h, r);
+      }
+
+      function drawWorld(time) {
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#20241e";
+        ctx.fillRect(0, 0, width, height);
+
+        const gradient = ctx.createRadialGradient(width * .52, height * .47, 50, width * .52, height * .47, Math.max(width, height) * .78);
+        gradient.addColorStop(0, "#464337");
+        gradient.addColorStop(.55, "#35372d");
+        gradient.addColorStop(1, "#20241e");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.save();
+        ctx.translate(-camera.x, -camera.y);
+
+        if (imageReady(assets.background)) {
+          ctx.drawImage(assets.background, 0, 0, world.width, world.height);
+        }
+
+        for (const mark of floorMarks) {
+          ctx.fillStyle = mark.light ? `rgba(214, 198, 149, ${mark.alpha})` : `rgba(4, 7, 5, ${mark.alpha * 1.4})`;
+          ctx.beginPath();
+          ctx.ellipse(mark.x, mark.y, mark.radius * 1.5, mark.radius, .35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (const pebble of pebbles) {
+          ctx.fillStyle = "rgba(207, 198, 168, .16)";
+          ctx.beginPath();
+          ctx.arc(pebble.x, pebble.y, pebble.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        drawCaveEdge();
+        drawTorches(time);
+        nodes.forEach(drawNode);
+        drawPlayer(time);
+
+        ctx.restore();
+      }
+
+      function drawCaveEdge() {
+        ctx.save();
+        ctx.strokeStyle = "#1b1e19";
+        ctx.lineWidth = 86;
+        ctx.strokeRect(0, 0, world.width, world.height);
+        ctx.strokeStyle = "rgba(139, 132, 102, .18)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(39, 39, world.width - 78, world.height - 78);
+
+        const formations = [
+          [140, 100, 1.1], [360, 115, .7], [720, 103, 1.3], [1390, 110, .8], [1990, 140, 1.1],
+          [125, 570, .9], [105, 970, 1.2], [2050, 560, 1.1], [2080, 920, .8], [250, 1400, 1.2],
+          [800, 1395, .8], [1450, 1400, 1.1], [1990, 1380, .9]
+        ];
+        for (const [x, y, scale] of formations) {
+          ctx.fillStyle = "#292b23";
+          ctx.beginPath();
+          ctx.ellipse(x, y, 24 * scale, 52 * scale, .18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(130, 122, 93, .16)";
+          ctx.beginPath();
+          ctx.ellipse(x - 6 * scale, y - 8 * scale, 8 * scale, 26 * scale, .18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawTorches(time) {
+        for (let i = 0; i < torches.length; i++) {
+          const torch = torches[i];
+          const flicker = Math.sin(time * .008 + i * 4) * 4;
+          const glow = ctx.createRadialGradient(torch.x, torch.y - 9, 2, torch.x, torch.y - 9, 120 + flicker);
+          glow.addColorStop(0, "rgba(245, 174, 76, .2)");
+          glow.addColorStop(1, "rgba(245, 174, 76, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(torch.x - 130, torch.y - 130, 260, 260);
+          ctx.fillStyle = "#24231d";
+          ctx.fillRect(torch.x - 4, torch.y - 5, 8, 22);
+          ctx.fillStyle = "#c7863f";
+          ctx.beginPath();
+          ctx.ellipse(torch.x, torch.y - 9, 4 + flicker * .08, 8 + flicker * .15, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffe6a4";
+          ctx.beginPath();
+          ctx.arc(torch.x, torch.y - 10, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawNode(node, index) {
+        const depleted = performance.now() < node.depletedUntil;
+        const wobble = Math.sin(performance.now() * .0018 + node.seed) * .035;
+        ctx.save();
+        ctx.translate(node.x, node.y);
+        ctx.rotate(wobble);
+        ctx.globalAlpha = depleted ? .38 : 1;
+
+        ctx.fillStyle = "rgba(0, 0, 0, .3)";
+        ctx.beginPath();
+        ctx.ellipse(2, node.radius * .72, node.radius * 1.15, node.radius * .55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const nodeImage = assets[node.type];
+        if (imageReady(nodeImage)) {
+          ctx.drawImage(nodeImage, -node.radius, -node.radius * .8, node.radius * 2, node.radius * 1.6);
+          ctx.restore();
+          return;
+        }
+
+        const stone = node.type === "stone";
+        ctx.fillStyle = stone ? "#77786a" : "#484b45";
+        ctx.strokeStyle = stone ? "#94927c" : "#68675b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const points = 9;
+        for (let i = 0; i < points; i++) {
+          const angle = (i / points) * Math.PI * 2 - Math.PI / 2;
+          const radius = node.radius * (.77 + .18 * Math.sin(i * 7 + node.seed));
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius * .8;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = stone ? "rgba(212, 202, 169, .52)" : "rgba(190, 186, 158, .3)";
+        ctx.beginPath();
+        ctx.ellipse(-node.radius * .18, -node.radius * .27, node.radius * .34, node.radius * .2, -.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!stone) {
+          const flecks = [[-.42, -.08], [.2, -.32], [.43, .14], [-.15, .35]];
+          for (const [x, y] of flecks) {
+            ctx.fillStyle = "#c7954a";
+            ctx.beginPath();
+            ctx.arc(x * node.radius, y * node.radius, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.strokeStyle = "rgba(38, 42, 35, .45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-node.radius * .38, node.radius * .12);
+          ctx.lineTo(-node.radius * .08, -node.radius * .07);
+          ctx.lineTo(node.radius * .12, node.radius * .16);
+          ctx.stroke();
+        }
+
+        if (node.hits > 0 && !depleted) {
+          ctx.strokeStyle = "rgba(24, 26, 21, .8)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(node.radius * .08, -node.radius * .05);
+          ctx.lineTo(node.radius * .3, node.radius * .13);
+          ctx.lineTo(node.radius * .22, node.radius * .4);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawPlayer(time) {
+        const bob = Math.sin(time * .012) * (isMoving() ? 1.8 : .6);
+        ctx.save();
+        ctx.translate(player.x, player.y + bob);
+
+        ctx.fillStyle = "rgba(0, 0, 0, .35)";
+        ctx.beginPath();
+        ctx.ellipse(0, 17, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(245, 201, 107, .12)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 49, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (imageReady(assets.player)) {
+          ctx.drawImage(assets.player, -23, -23, 46, 46);
+          ctx.restore();
+          return;
+        }
+
+        ctx.save();
+        ctx.rotate(player.facing);
+        roundRect(ctx, -17, -17, 34, 34, 10);
+        ctx.fillStyle = "#c7ee74";
+        ctx.fill();
+        ctx.strokeStyle = "#ecffbb";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#26311d";
+        ctx.beginPath();
+        ctx.arc(-5, -3, 1.8, 0, Math.PI * 2);
+        ctx.arc(5, -3, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#26311d";
+        ctx.lineWidth = 1.7;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 1, 6, .18, Math.PI - .18);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function isMoving() {
+        return keys.has("w") || keys.has("a") || keys.has("s") || keys.has("d") ||
+          keys.has("arrowup") || keys.has("arrowleft") || keys.has("arrowdown") || keys.has("arrowright");
+      }
+
+      function update(dt, time) {
+        const dx = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
+        const dy = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
+        const length = Math.hypot(dx, dy) || 1;
+        if (dx || dy) {
+          const moveX = dx / length * player.speed * dt;
+          const moveY = dy / length * player.speed * dt;
+          player.facing = Math.atan2(dy, dx);
+          tryMove(player.x + moveX, player.y);
+          tryMove(player.x, player.y + moveY);
+        }
+
+        camera.x = Math.max(0, Math.min(world.width - width, player.x - width / 2));
+        camera.y = Math.max(0, Math.min(world.height - height, player.y - height / 2));
+
+        nearbyNode = findNearbyNode();
+        updatePrompt();
+        updateMining(dt, time);
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) toast.classList.remove("visible");
+        }
+      }
+
+      function tryMove(x, y) {
+        const padding = player.radius + 16;
+        if (x < padding || x > world.width - padding || y < padding || y > world.height - padding) return;
+        for (const node of nodes) {
+          if (performance.now() < node.depletedUntil) continue;
+          const distance = Math.hypot(x - node.x, y - node.y);
+          if (distance < player.radius + node.radius * .7) return;
+        }
+        player.x = x;
+        player.y = y;
+      }
+
+      function findNearbyNode() {
+        let closest = null;
+        let closestDistance = mineRange;
+        for (const node of nodes) {
+          if (performance.now() < node.depletedUntil) continue;
+          const distance = Math.hypot(player.x - node.x, player.y - node.y);
+          if (distance < closestDistance) {
+            closest = node;
+            closestDistance = distance;
+          }
+        }
+        return closest;
+      }
+
+      function positionOverlay(element, x, y, offsetY = 0) {
+        element.style.left = `${x - camera.x}px`;
+        element.style.top = `${y - camera.y + offsetY}px`;
+        element.style.transform = "translate(-50%, -100%)";
+      }
+
+      function updatePrompt() {
+        if (!nearbyNode) {
+          prompt.classList.remove("visible");
+          mineMeter.classList.remove("visible");
+          if (miningNode) cancelMining();
+          return;
+        }
+        promptTitle.textContent = nearbyNode.type === "coal" ? "Coal seam" : "Stone deposit";
+        positionOverlay(prompt, nearbyNode.x, nearbyNode.y, -nearbyNode.radius - 19);
+        prompt.classList.add("visible");
+        if (miningNode === nearbyNode) {
+          positionOverlay(mineMeter, nearbyNode.x, nearbyNode.y, -nearbyNode.radius - 7);
+          mineMeter.classList.add("visible");
+          mineMeterFill.style.width = `${Math.min(100, mineProgress / mineDuration * 100)}%`;
+        } else {
+          mineMeter.classList.remove("visible");
+        }
+      }
+
+      function updateMining(dt, time) {
+        if (!keys.has("e") || !nearbyNode) {
+          if (miningNode) cancelMining();
+          return;
+        }
+        if (!miningNode) miningNode = nearbyNode;
+        if (nearbyNode !== miningNode) {
+          cancelMining();
+          return;
+        }
+        mineProgress += dt;
+        if (mineProgress >= mineDuration) {
+          const mined = miningNode;
+          const type = mined.type;
+          inventory[type] += 1;
+          document.getElementById(`${type}-count`).textContent = inventory[type];
+          mined.hits += 1;
+          if (mined.hits >= 3) {
+            mined.hits = 0;
+            mined.depletedUntil = time + 16000;
+          }
+          showToast(`+1 ${type} added to your backpack`);
+          miningNode = null;
+          mineProgress = 0;
+        }
+      }
+
+      function cancelMining() {
+        miningNode = null;
+        mineProgress = 0;
+        mineMeter.classList.remove("visible");
+        mineMeterFill.style.width = "0%";
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("visible");
+        toastTimer = 1.8;
+      }
+
+      function frame(time) {
+        const dt = Math.min((time - (previousTime || time)) / 1000, .04);
+        previousTime = time;
+        update(dt, time);
+        drawWorld(time);
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        keys.add(key);
+      });
+      window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+      window.addEventListener("blur", () => {
+        keys.clear();
+        cancelMining();
+      });
+      window.addEventListener("resize", resize);
+
+      resize();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
