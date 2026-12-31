@@ -820,9 +820,9 @@
 
         drawCaveEdge();
         drawTorches(time);
-        drawConveyors(time);
         drawStations(time);
         nodes.forEach(drawNode);
+        drawConveyors(time);
         drawPlayer(time);
 
         ctx.restore();
@@ -979,7 +979,7 @@
       }
 
       function drawBeltShape(curved, color, tier = 0) {
-        ctx.lineWidth = 11;
+        ctx.lineWidth = 21;
         ctx.lineCap = "round";
         ctx.strokeStyle = "#303a34";
         ctx.beginPath();
@@ -991,7 +991,7 @@
           ctx.lineTo(24, 0);
         }
         ctx.stroke();
-        ctx.lineWidth = 5 + tier * .4;
+        ctx.lineWidth = 13 + tier * .7;
         ctx.strokeStyle = color;
         ctx.beginPath();
         if (curved) {
@@ -1002,19 +1002,6 @@
           ctx.lineTo(24, 0);
         }
         ctx.stroke();
-        ctx.strokeStyle = "#d7ddca";
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 3; i++) {
-          const offset = (i - 1) * 8;
-          ctx.beginPath();
-          if (curved) {
-            ctx.arc(-24, -24, 12 + offset, 0, Math.PI / 2);
-          } else {
-            ctx.moveTo(offset, -4);
-            ctx.lineTo(offset, 4);
-          }
-          ctx.stroke();
-        }
       }
 
       function drawJunction(junction, selected) {
@@ -1029,7 +1016,7 @@
         const ports = kind === "splitter" ? ["north", "east", "west"] : ["north", "east", "south", "west"];
         const vectors = { north: [0, -24], east: [24, 0], south: [0, 24], west: [-24, 0] };
         ctx.lineCap = "round";
-        ctx.lineWidth = 11;
+        ctx.lineWidth = 21;
         ctx.strokeStyle = "#303a34";
         for (const port of ports) {
           const [x, y] = vectors[port];
@@ -1037,7 +1024,7 @@
         }
         ctx.fillStyle = "#303a34";
         ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 6 + tier;
+        ctx.lineWidth = 13 + tier;
         ctx.strokeStyle = color;
         for (const port of ports) {
           const [x, y] = vectors[port];
@@ -1077,20 +1064,29 @@
       function drawOrePacket(packet) {
         const point = pointAlongRoute(packet.route, packet.distance);
         if (!point) return;
-        const colors = { stone: "#d0c5a1", coal: "#30332f", iron: "#db8d56", gold: "#f1c653", diamond: "#8cf1e2" };
+        const colors = { stone: "#e0d3ae", coal: "#aebbb2", iron: "#f18b55", gold: "#ffd34d", diamond: "#6ff5e6" };
+        const colorsDark = { stone: "#554d3d", coal: "#414b47", iron: "#643c2d", gold: "#73531a", diamond: "#165f66" };
         ctx.save();
-        ctx.fillStyle = "rgba(0,0,0,.22)";
-        ctx.beginPath(); ctx.ellipse(point.x + 1, point.y + 5, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowColor = colors[packet.type];
+        ctx.shadowBlur = 14;
         ctx.fillStyle = colors[packet.type];
-        ctx.strokeStyle = "#f4efd9";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = colorsDark[packet.type];
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(point.x, point.y - 6);
-        ctx.lineTo(point.x + 6, point.y);
-        ctx.lineTo(point.x, point.y + 6);
-        ctx.lineTo(point.x - 6, point.y);
+        ctx.moveTo(point.x, point.y - 10);
+        ctx.lineTo(point.x + 9, point.y - 3);
+        ctx.lineTo(point.x + 7, point.y + 7);
+        ctx.lineTo(point.x, point.y + 10);
+        ctx.lineTo(point.x - 8, point.y + 5);
+        ctx.lineTo(point.x - 9, point.y - 4);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = colorsDark[packet.type];
+        ctx.font = "bold 8px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(resourceInfo[packet.type].label[0], point.x, point.y);
         ctx.restore();
       }
 
@@ -1220,6 +1216,55 @@
           return [rotate([-24, 0]), rotate([24, 0])];
         }
         return beltEndpoints(component);
+      }
+
+      function routePointsForComponents(source, components, sink) {
+        const points = [source];
+        let current = source;
+        const addPoint = point => {
+          const previous = points[points.length - 1];
+          if (Math.hypot(previous.x - point.x, previous.y - point.y) > 1) points.push(point);
+        };
+
+        for (let index = 0; index < components.length; index++) {
+          const component = components[index];
+          const ports = componentPorts(component);
+          const entryIndex = ports.reduce((best, port, candidate) =>
+            Math.hypot(port.x - current.x, port.y - current.y) <
+            Math.hypot(ports[best].x - current.x, ports[best].y - current.y) ? candidate : best, 0);
+          const nextPorts = components[index + 1] ? componentPorts(components[index + 1]) : [sink];
+          const exitCandidates = ports.map((port, candidate) => ({ port, candidate }))
+            .filter(entry => entry.candidate !== entryIndex);
+          const exit = exitCandidates.reduce((best, candidate) => {
+            const distance = Math.min(...nextPorts.map(port => Math.hypot(candidate.port.x - port.x, candidate.port.y - port.y)));
+            return distance < best.distance ? { ...candidate, distance } : best;
+          }, { ...exitCandidates[0], distance: Infinity });
+
+          addPoint(ports[entryIndex]);
+          if (component.kind === "curve") {
+            const rotate = ([x, y]) => {
+              const angle = component.rotation * Math.PI / 2;
+              return {
+                x: component.x + x * Math.cos(angle) - y * Math.sin(angle),
+                y: component.y + x * Math.sin(angle) + y * Math.cos(angle)
+              };
+            };
+            for (let step = 1; step <= 8; step++) {
+              const progress = entryIndex === 0 ? step / 8 : 1 - step / 8;
+              const inverse = 1 - progress;
+              addPoint(rotate([
+                inverse * inverse * -24 + 2 * inverse * progress * -24,
+                2 * inverse * progress * -24 + progress * progress * -24
+              ]));
+            }
+          } else {
+            addPoint({ x: component.x, y: component.y });
+            addPoint(exit.port);
+          }
+          current = exit.port;
+        }
+        addPoint(sink);
+        return points;
       }
 
       function portNear(first, second) {
@@ -1941,7 +1986,7 @@
           if (visited.has(last)) continue;
           visited.add(last);
           if (componentPorts(last).some(port => portNear(port, sink))) {
-            const points = [source, ...path.map(component => ({ x: component.x, y: component.y })), sink];
+            const points = routePointsForComponents(source, path, sink);
             return {
               components: path,
               points,
