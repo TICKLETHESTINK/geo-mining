@@ -818,6 +818,7 @@
           ctx.fill();
         }
 
+        drawBuildGrid();
         drawCaveEdge();
         drawTorches(time);
         drawStations(time);
@@ -825,6 +826,29 @@
         drawConveyors(time);
         drawPlayer(time);
 
+        ctx.restore();
+      }
+
+      function drawBuildGrid() {
+        if (!buildOpen) return;
+        const cell = 24;
+        const left = Math.floor(camera.x / cell) * cell;
+        const top = Math.floor(camera.y / cell) * cell;
+        const right = Math.min(world.width, camera.x + width);
+        const bottom = Math.min(world.height, camera.y + height);
+        ctx.save();
+        ctx.strokeStyle = "rgba(199, 238, 116, .10)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = left; x <= right; x += cell) {
+          ctx.moveTo(x, camera.y);
+          ctx.lineTo(x, bottom);
+        }
+        for (let y = top; y <= bottom; y += cell) {
+          ctx.moveTo(camera.x, y);
+          ctx.lineTo(right, y);
+        }
+        ctx.stroke();
         ctx.restore();
       }
 
